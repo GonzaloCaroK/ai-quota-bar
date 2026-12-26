@@ -92,3 +92,7 @@ Anleitungen zum Bauen aus dem Quellcode und zum Veröffentlichen findest du im A
 ## Mitwirkende
 
 Erstellt von [JordyJ0estar](https://github.com/JordyJ0estar). Entstanden aus dem C#-Widget, für das GonzaloCaroK den Taskleistenmodus entwickelt hat, auf dem der Streifen basiert.
+
+## Lizenz
+
+[MIT](../LICENSE). Die Namen und Logos von Claude und Gemini gehören ihren Inhabern; dieses Projekt steht in keiner Verbindung zu Anthropic oder Google.

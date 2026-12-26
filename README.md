@@ -122,3 +122,7 @@ Do not rename those two files: the download links and `obtener.ps1` depend on th
 ## Credits
 
 Made by [JordyJ0estar](https://github.com/JordyJ0estar). Based on the C# widget, where GonzaloCaroK created the taskbar mode that the strip is built on.
+
+## License
+
+[MIT](LICENSE). The Claude and Gemini names and logos belong to their owners; this project is not affiliated with Anthropic or Google.

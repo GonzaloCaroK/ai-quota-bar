@@ -92,3 +92,7 @@ Antigravity のローカル形式と Claude の上限取得は非公開仕様の
 ## クレジット
 
 [JordyJ0estar](https://github.com/JordyJ0estar) によって作成されました。C# ウィジェットをベースにしており、ミニバーの元になったタスクバーモードは GonzaloCaroK が作成しました。
+
+## ライセンス
+
+[MIT](../LICENSE)。Claude と Gemini の名称およびロゴは、それぞれの所有者に帰属します。このプロジェクトは Anthropic とも Google とも提携していません。

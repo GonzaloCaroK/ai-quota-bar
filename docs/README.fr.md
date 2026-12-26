@@ -92,3 +92,7 @@ Les instructions de compilation et de publication se trouvent dans la section [D
 ## Crédits
 
 Réalisé par [JordyJ0estar](https://github.com/JordyJ0estar). Issu du widget en C#, dans lequel GonzaloCaroK a créé le mode barre des tâches dont s'inspire le bandeau.
+
+## Licence
+
+[MIT](../LICENSE). Les noms et logos de Claude et de Gemini appartiennent à leurs propriétaires ; ce projet n'est affilié ni à Anthropic ni à Google.

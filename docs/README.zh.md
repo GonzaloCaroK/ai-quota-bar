@@ -92,3 +92,7 @@ Antigravity 的本地数据格式和 Claude 限额查询均为未公开接口：
 ## 致谢
 
 由 [JordyJ0estar](https://github.com/JordyJ0estar) 制作。源自 C# 版本小组件，其中 GonzaloCaroK 实现的任务栏模式是本状态条的基础。
+
+## 许可证
+
+[MIT](../LICENSE)。Claude 和 Gemini 的名称与标志归其各自所有者所有；本项目与 Anthropic 和 Google 均无关联。

@@ -122,3 +122,7 @@ No cambies los nombres de esos dos archivos: los enlaces de descarga y `obtener.
 ## Créditos
 
 Hecho por [JordyJ0estar](https://github.com/JordyJ0estar). Parte del widget en C#, donde GonzaloCaroK hizo el modo barra de tareas en el que se basa la tira.
+
+## Licencia
+
+[MIT](../LICENSE). Los nombres y logos de Claude y Gemini son de sus dueños; este proyecto no está afiliado a Anthropic ni a Google.

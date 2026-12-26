@@ -92,3 +92,7 @@ As instruções para compilar e publicar versões estão na seção [Development
 ## Créditos
 
 Feito por [JordyJ0estar](https://github.com/JordyJ0estar). Partiu do widget em C#, no qual GonzaloCaroK criou o modo barra de tarefas em que a faixa se baseia.
+
+## Licença
+
+[MIT](../LICENSE). Os nomes e logotipos do Claude e do Gemini pertencem aos seus donos; este projeto não é afiliado à Anthropic nem ao Google.

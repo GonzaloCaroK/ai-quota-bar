@@ -92,3 +92,7 @@ Antigravity का स्थानीय प्रारूप और Claude स
 ## श्रेय
 
 [JordyJ0estar](https://github.com/JordyJ0estar) द्वारा निर्मित। यह C# विजेट से निकला है, जिसमें GonzaloCaroK ने टास्कबार मोड बनाया था जिस पर यह पट्टी आधारित है।
+
+## लाइसेंस
+
+[MIT](../LICENSE)। Claude और Gemini के नाम और लोगो उनके मालिकों के हैं; यह प्रोजेक्ट Anthropic या Google से संबद्ध नहीं है।

@@ -92,3 +92,7 @@ irm https://raw.githubusercontent.com/JordyJ0estar/ai-quota-bar/main/obtener.ps1
 ## Авторы
 
 Сделал [JordyJ0estar](https://github.com/JordyJ0estar). Основано на виджете на C#, где GonzaloCaroK сделал режим панели задач, на котором построена полоска.
+
+## Лицензия
+
+[MIT](../LICENSE). Названия и логотипы Claude и Gemini принадлежат их владельцам; проект не связан с Anthropic или Google.
