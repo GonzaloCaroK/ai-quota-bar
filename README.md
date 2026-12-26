@@ -125,4 +125,4 @@ Made by [JordyJ0estar](https://github.com/JordyJ0estar). Based on the C# widget,
 
 ## License
 
-[MIT](LICENSE). The Claude and Gemini names and logos belong to their owners; this project is not affiliated with Anthropic or Google.
+Free to use, modify and share, but not to sell, modified or not: [MIT with Commons Clause](LICENSE). Porting it to another programming language, by hand or with AI, counts as a modified version: it must keep the credits and cannot be sold. The Claude and Gemini names and logos belong to their owners; this project is not affiliated with Anthropic or Google.

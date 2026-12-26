@@ -95,4 +95,4 @@ Feito por [JordyJ0estar](https://github.com/JordyJ0estar). Partiu do widget em C
 
 ## Licença
 
-[MIT](../LICENSE). Os nomes e logotipos do Claude e do Gemini pertencem aos seus donos; este projeto não é afiliado à Anthropic nem ao Google.
+Você pode usar, modificar e compartilhar de graça, mas não vender, nem mesmo modificado: [MIT com Commons Clause](../LICENSE). Portá-lo para outra linguagem de programação, à mão ou com IA, conta como versão modificada: deve manter os créditos e não pode ser vendido. Os nomes e logotipos do Claude e do Gemini pertencem aos seus donos; este projeto não é afiliado à Anthropic nem ao Google.

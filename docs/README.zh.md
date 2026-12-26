@@ -95,4 +95,4 @@ Antigravity 的本地数据格式和 Claude 限额查询均为未公开接口：
 
 ## 许可证
 
-[MIT](../LICENSE)。Claude 和 Gemini 的名称与标志归其各自所有者所有；本项目与 Anthropic 和 Google 均无关联。
+可以免费使用、修改和分享，但不得出售，修改后的版本也不例外：[MIT 附加 Commons Clause](../LICENSE)。无论是手动还是借助 AI，将其移植到其他编程语言都视为修改版本：必须保留署名，且不得出售。Claude 和 Gemini 的名称与标志归其各自所有者所有；本项目与 Anthropic 和 Google 均无关联。

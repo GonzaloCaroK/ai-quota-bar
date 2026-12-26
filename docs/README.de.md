@@ -95,4 +95,4 @@ Erstellt von [JordyJ0estar](https://github.com/JordyJ0estar). Entstanden aus dem
 
 ## Lizenz
 
-[MIT](../LICENSE). Die Namen und Logos von Claude und Gemini gehören ihren Inhabern; dieses Projekt steht in keiner Verbindung zu Anthropic oder Google.
+Du darfst es kostenlos nutzen, ändern und weitergeben, aber nicht verkaufen, auch nicht in geänderter Form: [MIT mit Commons Clause](../LICENSE). Eine Übertragung in eine andere Programmiersprache, von Hand oder mit KI, gilt als geänderte Version: Die Urheberhinweise müssen erhalten bleiben, und sie darf nicht verkauft werden. Die Namen und Logos von Claude und Gemini gehören ihren Inhabern; dieses Projekt steht in keiner Verbindung zu Anthropic oder Google.
