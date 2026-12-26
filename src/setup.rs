@@ -344,7 +344,7 @@ pub(crate) fn relaunch_from_temp_if_inside_dest() -> Result<Option<i32>, String>
     Ok(Some(0))
 }
 
-fn system32_dir() -> Option<PathBuf> {
+pub(crate) fn system32_dir() -> Option<PathBuf> {
     let root = std::env::var_os("SystemRoot").filter(|v| !v.is_empty())?;
     let p = PathBuf::from(root);
     if !p.is_absolute() {

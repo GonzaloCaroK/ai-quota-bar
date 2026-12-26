@@ -60,7 +60,7 @@ O programa não é assinado, então o Windows pode mostrar um aviso ao abri-lo: 
 
 ### Atualizar ou remover
 
-Para atualizar, instale novamente por qualquer um dos três caminhos: suas configurações e permissões são mantidas. A versão instalada aparece em Configurações, no canto inferior esquerdo; se houver uma mais recente, um link para baixar aparece ali mesmo. O widget nunca se atualiza sozinho.
+Para atualizar, instale novamente por qualquer um dos três caminhos: suas configurações e permissões são mantidas. A versão instalada aparece em Configurações, no canto inferior esquerdo; ao lado, “Buscar atualizações” consulta na hora. Se houver uma mais recente, o Windows avisa uma vez e ali aparece o botão “Atualizar”: ele baixa o zip do GitHub, confere o SHA-256 e abre o instalador, onde você confirma. O widget nunca baixa nem instala nada sem o seu clique. O hash detecta downloads corrompidos, mas vem do mesmo lugar que o zip: não protegeria você se a conta do GitHub fosse invadida.
 
 Para remover: “Desinstalar AI Quota Bar” no menu Iniciar.
 
@@ -75,7 +75,7 @@ Cada fonte é ativada com sua própria permissão. Na primeira vez que você abr
 | Limites do Gemini | `agy usage`, da CLI do Antigravity. |
 | Tokens do Gemini | Bancos de dados locais do Antigravity. Apenas contadores e datas/horários são lidos. |
 | Nomes de projeto e modelo | Os mesmos registros locais do Claude Code e do Antigravity. Desativado até você ativar. Só o nome da pasta é guardado, não o caminho, e ele não sai do seu PC. |
-| Nova versão | `api.github.com`, uma vez por dia. Não envia dados seus; o GitHub vê seu IP, como qualquer site. |
+| Nova versão | `api.github.com`, a cada 6 horas, ao abrir Configurações e ao clicar em “Buscar atualizações”. O zip vem de `github.com`, só se você clicar em “Atualizar”. Não envia dados seus; o GitHub vê seu IP, como qualquer site. |
 
 A verificação de nova versão é a única que não pede permissão ao abrir: vem ativada e pode ser desativada em Configurações › Alertas.
 

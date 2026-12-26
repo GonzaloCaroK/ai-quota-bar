@@ -60,7 +60,7 @@ Das Programm ist nicht signiert, daher zeigt Windows beim Öffnen möglicherweis
 
 ### Aktualisieren oder entfernen
 
-Zum Aktualisieren installiere einfach erneut über einen der drei Wege: Deine Einstellungen und Berechtigungen bleiben erhalten. Die installierte Version steht in den Einstellungen unten links; gibt es eine neuere, erscheint dort ein Download-Link. Das Widget aktualisiert sich niemals selbst.
+Zum Aktualisieren installiere einfach erneut über einen der drei Wege: Deine Einstellungen und Berechtigungen bleiben erhalten. Die installierte Version steht in den Einstellungen unten links; daneben fragt „Nach Updates suchen“ sofort nach. Gibt es eine neuere, benachrichtigt dich Windows einmal, und dort erscheint die Schaltfläche „Aktualisieren“: Sie lädt die ZIP-Datei von GitHub, prüft deren SHA-256 und öffnet das Installationsprogramm, in dem du bestätigst. Ohne deinen Klick lädt oder installiert das Widget nie etwas. Die Prüfsumme erkennt beschädigte Downloads, stammt aber aus derselben Quelle wie die ZIP-Datei: Vor einem gekaperten GitHub-Konto würde sie nicht schützen.
 
 Zum Entfernen: „AI Quota Bar deinstallieren“ im Startmenü.
 
@@ -75,7 +75,7 @@ Jede Quelle wird über eine eigene Berechtigung aktiviert. Beim ersten Öffnen z
 | Gemini-Limits | `agy usage`, aus der Antigravity-CLI. |
 | Gemini-Tokens | Lokale Datenbanken von Antigravity. Es werden nur Zähler und Zeitstempel gelesen. |
 | Projekt- und Modellnamen | Dieselben lokalen Protokolle von Claude Code und Antigravity. Aus, bis du es aktivierst. Es wird nur der Ordnername gespeichert, nicht der Pfad, und er verlässt deinen PC nicht. |
-| Neue Version | `api.github.com`, einmal täglich. Sendet keine persönlichen Daten; GitHub sieht deine IP, wie jede Website. |
+| Neue Version | `api.github.com`, alle 6 Stunden, beim Öffnen der Einstellungen und wenn du „Nach Updates suchen“ drückst. Die ZIP-Datei kommt von `github.com`, nur wenn du „Aktualisieren“ drückst. Sendet keine persönlichen Daten; GitHub sieht deine IP, wie jede Website. |
 
 Die Prüfung auf neue Versionen fragt als Einzige beim Öffnen nicht nach einer Berechtigung: Sie ist standardmäßig aktiv und lässt sich unter Einstellungen › Hinweise ausschalten.
 

@@ -19,7 +19,9 @@ use windows_sys::Win32::Networking::WinHttp::{
     WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
     WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts, INTERNET_DEFAULT_HTTPS_PORT,
     WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_FLAG_SECURE,
-    WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_QUERY_STATUS_CODE,
+    WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP,
+    WINHTTP_OPTION_REDIRECT_POLICY_NEVER, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_FLAG_NUMBER,
+    WINHTTP_QUERY_RETRY_AFTER, WINHTTP_QUERY_STATUS_CODE,
 };
 
 use crate::config::Paths;
@@ -905,6 +907,19 @@ fn claude_headers(token: &str) -> String {
 
 /// GET HTTPS con validación de certificados por defecto, sin redirecciones y con límite de tamaño.
 pub(crate) fn winhttp_get(host: &str, path: &str, headers: &str, now: i64) -> Result<Vec<u8>, HttpErr> {
+    winhttp_fetch(host, path, headers, now, false, MAX_BODY_BYTES, &mut |_, _| {})
+}
+
+/// GET HTTPS con política de redirección configurable, límite de bytes y aviso de progreso por bloque.
+pub(crate) fn winhttp_fetch(
+    host: &str,
+    path: &str,
+    headers: &str,
+    now: i64,
+    follow_redirects: bool,
+    max_bytes: usize,
+    progress: &mut dyn FnMut(usize, Option<usize>),
+) -> Result<Vec<u8>, HttpErr> {
     let agent = wide_str(OsStr::new("AIQuotaBar/1.0"));
     let session = HInternet(unsafe {
         WinHttpOpen(
@@ -953,13 +968,17 @@ pub(crate) fn winhttp_get(host: &str, path: &str, headers: &str, now: i64) -> Re
         return Err(HttpErr::Network);
     }
 
-    // Sin redirecciones: WinHTTP reenviaría la cabecera con el token al host de destino.
-    let never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    // Sin redirecciones con token (WinHTTP reenviaría la cabecera); con descarga solo HTTPS->HTTPS.
+    let policy = if follow_redirects {
+        WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP
+    } else {
+        WINHTTP_OPTION_REDIRECT_POLICY_NEVER
+    };
     let ok = unsafe {
         WinHttpSetOption(
             req.0,
             WINHTTP_OPTION_REDIRECT_POLICY,
-            &never as *const u32 as *const c_void,
+            &policy as *const u32 as *const c_void,
             std::mem::size_of::<u32>() as u32,
         )
     };
@@ -1028,6 +1047,11 @@ pub(crate) fn winhttp_get(host: &str, path: &str, headers: &str, now: i64) -> Re
         return Err(HttpErr::Message(format!("{} respondió {}", host, status)));
     }
 
+    let content_len = query_content_length(req.0);
+    if content_len.is_some_and(|cl| cl > max_bytes) {
+        return Err(HttpErr::Network);
+    }
+
     let mut body = Vec::new();
     loop {
         let mut avail: u32 = 0;
@@ -1038,7 +1062,7 @@ pub(crate) fn winhttp_get(host: &str, path: &str, headers: &str, now: i64) -> Re
             break;
         }
         let to_read = (avail as usize).min(64 * 1024);
-        if body.len().saturating_add(to_read) > MAX_BODY_BYTES {
+        if body.len().saturating_add(to_read) > max_bytes {
             return Err(HttpErr::Network);
         }
         let start = body.len();
@@ -1059,8 +1083,35 @@ pub(crate) fn winhttp_get(host: &str, path: &str, headers: &str, now: i64) -> Re
         if got == 0 {
             break;
         }
+        progress(body.len(), content_len);
+    }
+    if content_len.is_some_and(|cl| body.len() < cl) {
+        return Err(HttpErr::Network);
     }
     Ok(body)
+}
+
+fn query_content_length(req: *mut c_void) -> Option<usize> {
+    let mut buf = [0u16; 64];
+    let mut bytes_len: u32 = (buf.len() * 2) as u32;
+    let ok = unsafe {
+        WinHttpQueryHeaders(
+            req,
+            WINHTTP_QUERY_CONTENT_LENGTH,
+            std::ptr::null(),
+            buf.as_mut_ptr() as *mut c_void,
+            &mut bytes_len,
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 || bytes_len == 0 {
+        return None;
+    }
+    let words = (bytes_len as usize / 2).min(buf.len());
+    let text = String::from_utf16_lossy(&buf[..words]);
+    text.trim_matches(|c: char| c == '\0' || c.is_whitespace())
+        .parse::<usize>()
+        .ok()
 }
 
 fn query_retry_after_ms(req: *mut c_void, now: i64) -> Option<i64> {

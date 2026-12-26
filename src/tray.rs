@@ -16,6 +16,7 @@ use crate::config::Settings;
 use crate::lang;
 use crate::menu::{self, MenuItem, MenuPalette, PopupAnchor};
 use crate::plan::NeedsSession;
+use crate::tr;
 
 pub const APP_NAME: &str = "AI Quota Bar";
 pub const WM_APP_TRAY: u32 = WM_APP + 2;
@@ -28,9 +29,11 @@ const IDM_PIN: u32 = 1003;
 const IDM_HIDE: u32 = 1004;
 const IDM_TASKBAR: u32 = 1005;
 const IDM_CLOSE: u32 = 1006;
+const IDM_UPDATE: u32 = 1007;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuAction {
+    Update,
     ReactivateSession,
     Settings,
     Refresh,
@@ -190,8 +193,22 @@ impl Drop for Tray {
 }
 
 /// Construye las entradas del menú contextual compartido por widget, tira y bandeja.
-pub fn context_menu_items(s: &Settings, session: Option<NeedsSession>) -> Vec<MenuItem> {
-    let mut items = Vec::with_capacity(8);
+pub fn context_menu_items(
+    s: &Settings,
+    session: Option<NeedsSession>,
+    update: Option<&str>,
+) -> Vec<MenuItem> {
+    let mut items = Vec::with_capacity(10);
+    if let Some(ver) = update {
+        items.push(MenuItem::Action {
+            id: IDM_UPDATE,
+            label: tr!("Instalar la versión {}…", "Install version {}…", ver),
+            icon: Some("\u{E896}"),
+            checked: false,
+            disabled: false,
+            swatch: None,
+        });
+    }
     if let Some(need) = session {
         items.push(MenuItem::Action {
             id: IDM_SESSION,
@@ -201,6 +218,8 @@ pub fn context_menu_items(s: &Settings, session: Option<NeedsSession>) -> Vec<Me
             disabled: false,
             swatch: None,
         });
+    }
+    if update.is_some() || session.is_some() {
         items.push(MenuItem::Separator);
     }
     items.push(MenuItem::Action {
@@ -274,12 +293,14 @@ pub fn show_context_menu(
     owner: HWND,
     s: &Settings,
     session: Option<NeedsSession>,
+    update: Option<&str>,
     anchor: PopupAnchor,
 ) -> Option<MenuAction> {
-    let items = context_menu_items(s, session);
+    let items = context_menu_items(s, session, update);
     let palette = MenuPalette::from_settings(s);
     let cmd = menu::show_popup(owner, &items, &palette, anchor, None)?;
     match cmd {
+        IDM_UPDATE => Some(MenuAction::Update),
         IDM_SESSION => Some(MenuAction::ReactivateSession),
         IDM_SETTINGS => Some(MenuAction::Settings),
         IDM_REFRESH => Some(MenuAction::Refresh),
@@ -347,26 +368,56 @@ mod tests {
 
         // Flotante puro.
         let mut s = Settings::default();
-        let items = context_menu_items(&s, None);
+        let items = context_menu_items(&s, None, None);
         assert!(find_label(&items, IDM_PIN).is_some());
         assert_eq!(find_label(&items, IDM_HIDE), Some("Ocultar en la bandeja"));
 
         // Solo tira (modo tarjeta): sin fijar ni ocultar.
         s.taskbar = true;
         s.keep_floating = false;
-        let items = context_menu_items(&s, None);
+        let items = context_menu_items(&s, None, None);
         assert!(find_label(&items, IDM_PIN).is_none());
         assert!(find_label(&items, IDM_HIDE).is_none());
 
         // Tira + flotante: muestra fijar y "Ocultar widget".
         s.keep_floating = true;
-        let items = context_menu_items(&s, None);
+        let items = context_menu_items(&s, None, None);
         assert!(find_label(&items, IDM_PIN).is_some());
         assert_eq!(find_label(&items, IDM_HIDE), Some("Ocultar widget"));
 
         // Oculto en tira + flotante.
         s.hidden = true;
-        let items = context_menu_items(&s, None);
+        let items = context_menu_items(&s, None, None);
         assert_eq!(find_label(&items, IDM_HIDE), Some("Mostrar widget"));
+    }
+
+    #[test]
+    fn context_menu_with_and_without_update() {
+        let s = Settings::default();
+
+        // Sin actualización ni sesión: empieza directamente con Ajustes.
+        let plain = context_menu_items(&s, None, None);
+        assert!(matches!(plain[0], MenuItem::Action { id: IDM_SETTINGS, .. }));
+
+        // Con actualización y sin sesión: actualización, separador y Ajustes.
+        let with_upd = context_menu_items(&s, None, Some("1.4.0"));
+        assert!(matches!(
+            &with_upd[0],
+            MenuItem::Action {
+                id: IDM_UPDATE,
+                icon: Some("\u{E896}"),
+                label,
+                ..
+            } if label.contains("1.4.0")
+        ));
+        assert!(matches!(with_upd[1], MenuItem::Separator));
+        assert!(matches!(with_upd[2], MenuItem::Action { id: IDM_SETTINGS, .. }));
+
+        // Con actualización y sesión: actualización encima de sesión y un solo separador tras el grupo.
+        let both = context_menu_items(&s, Some(NeedsSession::Renew), Some("1.4.0"));
+        assert!(matches!(both[0], MenuItem::Action { id: IDM_UPDATE, .. }));
+        assert!(matches!(both[1], MenuItem::Action { id: IDM_SESSION, .. }));
+        assert!(matches!(both[2], MenuItem::Separator));
+        assert!(matches!(both[3], MenuItem::Action { id: IDM_SETTINGS, .. }));
     }
 }

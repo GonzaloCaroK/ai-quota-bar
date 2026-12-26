@@ -62,10 +62,11 @@ use crate::hotkeys::{self, Hotkey};
 use crate::lang::{self, tx, Lang, Txt};
 use crate::menu::{self, MenuItem, MenuPalette, MenuSwatch, PopupAnchor};
 use crate::model::Level;
+use crate::setup_ui::draw_primary_button;
 use crate::tr;
 use crate::usage::{self, Usage};
 use crate::util::{self, wide_str};
-use crate::version;
+use crate::version::{self, Footer};
 use crate::widget;
 
 /// Paleta resuelta de la ventana de Ajustes según el modo y el color de barra activo.
@@ -78,6 +79,7 @@ pub(crate) struct Palette {
     pub muted: Color,
     pub line: Color,
     pub accent: Color,
+    pub side_link: Color,
     pub ctrl: Color,
     pub hover: Color,
     pub active: Color,
@@ -99,6 +101,7 @@ impl Palette {
                 muted: Color::rgb(0xA3, 0xA3, 0xA3),
                 line: Color::rgb(0x3A, 0x3A, 0x38),
                 accent: Color::rgb(0x00, 0x9C, 0xA6),
+                side_link: Color::rgb(0x00, 0x9C, 0xA6),
                 ctrl: Color::rgb(0x30, 0x30, 0x2E),
                 hover: Color::rgb(0x3A, 0x3A, 0x37),
                 active: Color::rgb(0x45, 0x45, 0x3F),
@@ -117,6 +120,7 @@ impl Palette {
                 muted: Color::rgb(0x65, 0x64, 0x5F),
                 line: Color::rgb(0xDE, 0xDB, 0xD1),
                 accent: Color::rgb(0x00, 0x68, 0x6F),
+                side_link: Color::rgb(0x00, 0x68, 0x6F),
                 ctrl: Color::rgb(0xFF, 0xFF, 0xFF),
                 hover: Color::rgb(0xE4, 0xE1, 0xD6),
                 active: Color::rgb(0xD8, 0xD4, 0xC7),
@@ -128,6 +132,7 @@ impl Palette {
             }
         };
         p.accent = util::readable_accent(bar, p.bg, p.text);
+        p.side_link = util::readable_accent_min(bar, p.side, p.text, 4.5);
         p
     }
 
@@ -189,6 +194,7 @@ const G_ATAJOS: &str = "\u{E765}";
 const G_PERMISOS: &str = "\u{EA18}";
 const G_FONT: &str = "\u{E8D2}";
 const G_RESET: &str = "\u{E72C}";
+const G_CHECK: &str = "\u{E73E}";
 const G_SAVE: &str = "\u{E734}";
 const G_REVOKE: &str = "\u{E74D}";
 const G_CLEAR: &str = "\u{E711}";
@@ -231,8 +237,18 @@ const ID_EDIT_HEX: usize = 102;
 const TIMER_ANIM: usize = 1;
 const CLASS_NAME: &str = "AIQuotaBarSettingsWindow";
 const APP_VERSION_LABEL: &str = concat!("AI Quota Bar ", env!("CARGO_PKG_VERSION"));
-const NEW_VERSION_LABEL: Txt = tx("Hay una versión nueva", "New version available");
 const WIN_TITLE: Txt = tx("Ajustes · AI Quota Bar", "Settings · AI Quota Bar");
+const TXT_CHECK_UPDATES: Txt = tx("Buscar actualizaciones", "Check for updates");
+const TXT_CHECKING: Txt = tx("Buscando…", "Checking…");
+const TXT_UP_TO_DATE: Txt = tx("Tienes la última versión", "You have the latest version");
+const TXT_OFFLINE: Txt = tx("Sin conexión.", "No connection.");
+const TXT_FAILED: Txt = tx("GitHub no responde.", "GitHub is not responding.");
+const TXT_RETRY: Txt = tx("Reintentar", "Try again");
+const TXT_NEW_VER: Txt = tx("Versión nueva: {}", "New version: {}");
+const TXT_UPDATE: Txt = tx("Actualizar", "Update");
+const TXT_DOWNLOADING: Txt = tx("Descargando la {}…", "Downloading {}…");
+const TXT_INSTALLING: Txt = tx("Sigue en el instalador", "Continue in the installer");
+const TXT_PCT: Txt = tx("{} %", "{}%");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RowId {
@@ -498,8 +514,8 @@ const ALL_ROWS: [RowSpec; 32] = [
         id: RowId::CheckUpdates,
         title: tx("Avisar si hay una versión nueva", "Check for new versions"),
         desc: tx(
-            "Una vez al día pregunta a api.github.com cuál es la última versión. No envía datos tuyos (GitHub ve tu IP, como cualquier web) y no descarga ni instala nada.",
-            "Checks api.github.com once a day for the latest version. Sends no personal data (GitHub sees your IP, like any website) and never downloads or installs anything.",
+            "Varias veces al día pregunta a api.github.com cuál es la última versión y avisa una vez. No envía datos tuyos (GitHub ve tu IP, como cualquier web). Solo descarga si pulsas «Actualizar».",
+            "Several times a day it asks api.github.com for the latest version and notifies you once. It sends no data of yours (GitHub sees your IP, like any website). It only downloads if you press “Update”.",
         ),
         keywords: (
             "actualizar actualizacion github internet",
@@ -650,6 +666,8 @@ enum FocusId {
     Row(RowId),
     Hex,
     NewVersion,
+    CheckNow,
+    UpdateBtn,
     Close,
 }
 
@@ -658,6 +676,8 @@ enum HitTarget {
     SearchBox,
     Nav(usize),
     NewVersion,
+    CheckNow,
+    UpdateBtn,
     Close,
     Seg(RowId, usize),
     DropBtn(RowId),
@@ -720,6 +740,8 @@ enum Action {
     ToggleNotifyPace(bool),
     ToggleCheckUpdates(bool),
     OpenReleases,
+    CheckNow,
+    StartUpdate,
     StartCapture(usize),
     ClearHotkey(usize),
     ToggleAccount(bool),
@@ -744,6 +766,7 @@ pub(crate) struct Fonts {
     pub(crate) body: Font,
     mono: Font,
     pub(crate) glyph: Font,
+    small_glyph: Font,
     pub(crate) small: Font,
     font_btn: Font,
     font_btn_family: String,
@@ -751,8 +774,12 @@ pub(crate) struct Fonts {
 
 impl Fonts {
     pub(crate) fn new(scale: f32, user_font: &str) -> Self {
+        Self::for_lang(scale, user_font, lang::current())
+    }
+
+    pub(crate) fn for_lang(scale: f32, user_font: &str, ui_lang: Lang) -> Self {
         let pt = |p: f32| (p * (96.0 / 72.0) * scale).round();
-        let ui = gfx::ui_font_family(lang::current());
+        let ui = gfx::ui_font_family(ui_lang);
         Self {
             scale,
             title: Font::new(ui, pt(15.0), Weight::SemiBold),
@@ -762,6 +789,7 @@ impl Fonts {
             body: Font::new(ui, pt(9.5), Weight::Regular),
             mono: Font::new("Consolas", pt(10.0), Weight::Regular),
             glyph: Font::new("Segoe MDL2 Assets", pt(11.0), Weight::Regular),
+            small_glyph: Font::new("Segoe MDL2 Assets", pt(9.0), Weight::Regular),
             small: Font::new(ui, pt(9.0), Weight::Regular),
             font_btn: Font::new(user_font, pt(10.0), Weight::Regular),
             font_btn_family: user_font.to_string(),
@@ -827,6 +855,17 @@ enum Block {
 }
 
 #[derive(Default)]
+struct FooterLayout {
+    compact: bool,
+    brand_rect: Option<Rect>,
+    link_rect: Option<Rect>,
+    row_rect: Option<Rect>,
+    row_two_lines: bool,
+    update_btn: Option<Rect>,
+    progress_bar: Option<Rect>,
+}
+
+#[derive(Default)]
 struct Layout {
     client_w: f32,
     client_h: f32,
@@ -835,8 +874,7 @@ struct Layout {
     search_edit: Rect,
     nav_groups: Vec<(&'static str, Rect)>,
     nav_rects: [Rect; NAV_ITEMS.len()],
-    new_version_rect: Option<Rect>,
-    brand_rect: Rect,
+    footer: FooterLayout,
     close_btn: Rect,
     blocks: Vec<Block>,
     hits: Vec<(Rect, HitTarget)>,
@@ -1182,6 +1220,24 @@ fn usage_item_value(it: &usage::Item) -> String {
     }
 }
 
+fn footer_error_texts(footer: &Footer, ui_lang: Lang) -> (&'static str, &'static str) {
+    let msg = match footer {
+        Footer::Offline => lang::pick_for(ui_lang, TXT_OFFLINE),
+        _ => lang::pick_for(ui_lang, TXT_FAILED),
+    };
+    (msg, lang::pick_for(ui_lang, TXT_RETRY))
+}
+
+fn footer_new_version_text(ver: &str, ui_lang: Lang) -> String {
+    lang::format_template(lang::pick_for(ui_lang, TXT_NEW_VER), &[ver.to_string()])
+}
+
+fn footer_downloading_texts(ver: &str, pct: u8, ui_lang: Lang) -> (String, String) {
+    let left = lang::format_template(lang::pick_for(ui_lang, TXT_DOWNLOADING), &[ver.to_string()]);
+    let right = lang::format_template(lang::pick_for(ui_lang, TXT_PCT), &[pct.to_string()]);
+    (left, right)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn compute_layout(
     measure_canvas: &Canvas<'_>,
@@ -1194,7 +1250,7 @@ fn compute_layout(
     settings: &Settings,
     usage: Option<&Usage>,
     scroll_y: f32,
-    new_version: bool,
+    footer: &Footer,
 ) -> Layout {
     compute_layout_in(
         measure_canvas,
@@ -1207,7 +1263,7 @@ fn compute_layout(
         settings,
         usage,
         scroll_y,
-        new_version,
+        footer,
         lang::current(),
     )
 }
@@ -1224,7 +1280,7 @@ fn compute_layout_in(
     settings: &Settings,
     usage: Option<&Usage>,
     scroll_y: f32,
-    new_version: bool,
+    footer: &Footer,
     ui_lang: Lang,
 ) -> Layout {
     let k = scale;
@@ -1239,10 +1295,8 @@ fn compute_layout_in(
     // --- Barra lateral ---
     let item_w = side_w - px(32.0, k);
     let search_box = Rect::new(px(16.0, k), px(16.0, k), item_w, px(36.0, k));
-    let edit_h = (measure_canvas
-        .measure(gfx::line_sample(lang::current()), &fonts.body)
-        .1
-        + 2.0)
+    let sample = gfx::line_sample(ui_lang);
+    let edit_h = (measure_canvas.measure(sample, &fonts.body).1 + 2.0)
         .min(search_box.h - px(8.0, k));
     let search_edit = Rect::new(
         search_box.x + px(36.0, k),
@@ -1265,7 +1319,7 @@ fn compute_layout_in(
                 sy += px(24.0, k) - (row_pitch - row_h);
             }
             last_group = Some(grp);
-            let grp_label = lang::pick(NAV_GROUPS[grp]);
+            let grp_label = lang::pick_for(ui_lang, NAV_GROUPS[grp]);
             let gh = measure_canvas.measure(grp_label, &fonts.small).1;
             lo.nav_groups.push((
                 grp_label,
@@ -1287,24 +1341,96 @@ fn compute_layout_in(
         item_w,
         close_h,
     );
+    let text_x = px(20.0, k);
+    let text_w = item_w - px(8.0, k);
+    let small_h = measure_canvas.measure(sample, &fonts.small).1;
     let brand_h = measure_canvas.measure(APP_VERSION_LABEL, &fonts.small).1;
-    lo.brand_rect = Rect::new(
-        px(20.0, k),
-        close_btn.y - px(8.0, k) - brand_h,
-        item_w - px(8.0, k),
-        brand_h,
-    );
-    if new_version {
-        let nv_h = measure_canvas.measure(lang::pick(NEW_VERSION_LABEL), &fonts.small).1 + px(6.0, k);
-        let nv_rect = Rect::new(
-            lo.brand_rect.x,
-            lo.brand_rect.y - px(4.0, k) - nv_h,
-            lo.brand_rect.w,
-            nv_h,
-        );
-        lo.new_version_rect = Some(nv_rect);
-        lo.hits.push((nv_rect, HitTarget::NewVersion));
+    let footer_row_h = px(22.0, k).max(small_h + px(4.0, k));
+    let gap_close = px(8.0, k);
+    let gap_brand = px(4.0, k);
+    let nav_limit = lo.nav_rects[NAV_ITEMS.len() - 1].bottom() + px(4.0, k);
+
+    let mut fl = FooterLayout::default();
+    let normal_top = match footer {
+        Footer::Idle | Footer::Checking | Footer::UpToDate | Footer::Installing(_) => {
+            let rr = Rect::new(text_x, close_btn.y - gap_close - footer_row_h, text_w, footer_row_h);
+            let br = Rect::new(text_x, rr.y - gap_brand - brand_h, text_w, brand_h);
+            fl.row_rect = Some(rr);
+            fl.brand_rect = Some(br);
+            br.y
+        }
+        Footer::Offline | Footer::Failed => {
+            let (msg, retry) = footer_error_texts(footer, ui_lang);
+            let msg_w = measure_canvas.measure(msg, &fonts.small).0;
+            let retry_w = measure_canvas.measure(retry, &fonts.small).0;
+            let two_lines = msg_w + px(5.0, k) + retry_w > text_w;
+            let h = if two_lines {
+                small_h * 2.0 + px(4.0, k)
+            } else {
+                footer_row_h
+            };
+            let rr = Rect::new(text_x, close_btn.y - gap_close - h, text_w, h);
+            let br = Rect::new(text_x, rr.y - gap_brand - brand_h, text_w, brand_h);
+            fl.row_rect = Some(rr);
+            fl.row_two_lines = two_lines;
+            fl.brand_rect = Some(br);
+            br.y
+        }
+        Footer::Available(_) => {
+            let btn_h = px(36.0, k);
+            let ub = Rect::new(px(16.0, k), close_btn.y - gap_close - btn_h, item_w, btn_h);
+            let lr = Rect::new(text_x, ub.y - px(6.0, k) - footer_row_h, text_w, footer_row_h);
+            let br = Rect::new(text_x, lr.y - gap_brand - brand_h, text_w, brand_h);
+            fl.update_btn = Some(ub);
+            fl.link_rect = Some(lr);
+            fl.brand_rect = Some(br);
+            br.y
+        }
+        Footer::Downloading(_, _) => {
+            let bar_h = px(6.0, k);
+            let bar = Rect::new(text_x, close_btn.y - px(12.0, k) - bar_h, text_w, bar_h);
+            let rr = Rect::new(text_x, bar.y - px(6.0, k) - footer_row_h, text_w, footer_row_h);
+            let br = Rect::new(text_x, rr.y - gap_brand - brand_h, text_w, brand_h);
+            fl.progress_bar = Some(bar);
+            fl.row_rect = Some(rr);
+            fl.brand_rect = Some(br);
+            br.y
+        }
+    };
+
+    if normal_top < nav_limit {
+        // Ventana baja: pie compacto de una sola fila en el lugar de la marca, sin marca, botón ni barra.
+        let avail_h = (close_btn.y - nav_limit - px(4.0, k)).max(small_h);
+        let ch = footer_row_h.min(avail_h);
+        let cy = (close_btn.y - gap_close - ch).max(nav_limit);
+        fl = FooterLayout {
+            compact: true,
+            brand_rect: None,
+            link_rect: None,
+            row_rect: Some(Rect::new(text_x, cy, text_w, ch)),
+            row_two_lines: false,
+            update_btn: None,
+            progress_bar: None,
+        };
     }
+
+    if let Some(lr) = fl.link_rect {
+        lo.hits.push((lr, HitTarget::NewVersion));
+    }
+    if let Some(ub) = fl.update_btn {
+        lo.hits.push((ub, HitTarget::UpdateBtn));
+    } else if let Some(rr) = fl.row_rect {
+        match footer {
+            Footer::Idle | Footer::UpToDate | Footer::Offline | Footer::Failed => {
+                lo.hits.push((rr, HitTarget::CheckNow));
+            }
+            Footer::Available(_) => {
+                lo.hits.push((rr, HitTarget::UpdateBtn));
+            }
+            Footer::Checking | Footer::Downloading(..) | Footer::Installing(_) => {}
+        }
+    }
+    lo.footer = fl;
     lo.close_btn = close_btn;
     lo.hits.push((close_btn, HitTarget::Close));
 
@@ -1823,8 +1949,25 @@ fn compute_layout_in(
         }
     }
 
-    if lo.new_version_rect.is_some() {
+    if lo.footer.link_rect.is_some() {
         lo.tab_order.push((FocusId::NewVersion, None));
+    }
+    if lo.footer.update_btn.is_some() {
+        lo.tab_order.push((FocusId::UpdateBtn, None));
+    } else if lo.footer.row_rect.is_some() {
+        match footer {
+            Footer::Idle
+            | Footer::Checking
+            | Footer::UpToDate
+            | Footer::Offline
+            | Footer::Failed => {
+                lo.tab_order.push((FocusId::CheckNow, None));
+            }
+            Footer::Available(_) => {
+                lo.tab_order.push((FocusId::UpdateBtn, None));
+            }
+            Footer::Downloading(..) | Footer::Installing(_) => {}
+        }
     }
     // Cerrar va al final del orden de tabulación.
     lo.tab_order.push((FocusId::Close, None));
@@ -1913,6 +2056,7 @@ struct PaintArgs<'a> {
     draw_edit_text: bool,
     capture: Option<usize>,
     capture_msg: Option<&'a str>,
+    footer: &'a Footer,
 }
 
 fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
@@ -2050,35 +2194,7 @@ fn paint_all(c: &mut Canvas<'_>, a: &PaintArgs<'_>, an: &mut Anims<AnimKey>) {
     }
 
     // Pie de barra lateral
-    if let Some(r) = lo.new_version_rect {
-        let hover_t = anim_hover(an, a, HitTarget::NewVersion);
-        let col = Color::mix(p.accent, p.text, 0.45 * hover_t);
-        let nv_txt = fit_ellipsis(c, lang::pick(NEW_VERSION_LABEL), &f.small, r.w);
-        c.text(
-            &nv_txt,
-            &f.small,
-            col,
-            r,
-            Align::Near,
-            Align::Center,
-        );
-        if a.show_focus_ring && a.focus == Some(FocusId::NewVersion) {
-            draw_focus_ring(
-                c,
-                Rect::new(r.x - px(4.0, k), r.y, r.w + px(8.0, k), r.h),
-                px(6.0, k),
-                p.accent,
-            );
-        }
-    }
-    c.text(
-        APP_VERSION_LABEL,
-        &f.small,
-        p.muted,
-        lo.brand_rect,
-        Align::Near,
-        Align::Near,
-    );
+    paint_sidebar_footer(c, a, an);
     let close_hover = anim_hover(an, a, HitTarget::Close);
     let close_press = anim_press(an, a, HitTarget::Close);
     draw_button(
@@ -2619,6 +2735,240 @@ fn paint_all(c: &mut Canvas<'_>, a: &PaintArgs<'_>, an: &mut Anims<AnimKey>) {
             Color::mix(p.off, p.muted, hot_t),
             None,
         );
+    }
+}
+
+fn draw_icon_row(
+    c: &mut Canvas<'_>,
+    r: Rect,
+    glyph: &str,
+    glyph_col: Color,
+    text: &str,
+    text_col: Color,
+    f: &Fonts,
+    k: f32,
+) {
+    let gw = c.measure(glyph, &f.small_glyph).0;
+    let gap = px(5.0, k);
+    let gy = px(GLYPH_Y_OFF, k);
+    c.text(
+        glyph,
+        &f.small_glyph,
+        glyph_col,
+        Rect::new(r.x, r.y + gy, gw + 2.0, r.h),
+        Align::Near,
+        Align::Center,
+    );
+    let avail = (r.w - gw - gap).max(px(12.0, k));
+    let shown = fit_ellipsis(c, text, &f.small, avail);
+    c.text(
+        &shown,
+        &f.small,
+        text_col,
+        Rect::new(r.x + gw + gap, r.y, avail + 1.0, r.h),
+        Align::Near,
+        Align::Center,
+    );
+}
+
+fn draw_link_focus_ring(c: &mut Canvas<'_>, r: Rect, k: f32, accent: Color) {
+    draw_focus_ring(
+        c,
+        Rect::new(r.x - px(4.0, k), r.y, r.w + px(8.0, k), r.h),
+        px(6.0, k),
+        accent,
+    );
+}
+
+fn paint_sidebar_footer(c: &mut Canvas<'_>, a: &PaintArgs<'_>, an: &mut Anims<AnimKey>) {
+    let k = a.scale;
+    let f = a.fonts;
+    let p = a.palette;
+    let fl = &a.layout.footer;
+    let cur_lang = lang::current();
+
+    if let Some(br) = fl.brand_rect {
+        c.text(
+            APP_VERSION_LABEL,
+            &f.small,
+            p.muted,
+            br,
+            Align::Near,
+            Align::Near,
+        );
+    }
+
+    if let Some(lr) = fl.link_rect {
+        if let Footer::Available(ref ver) = a.footer {
+            let hover_t = anim_hover(an, a, HitTarget::NewVersion);
+            let col = Color::mix(p.side_link, p.text, 0.45 * hover_t);
+            let txt = footer_new_version_text(ver, cur_lang);
+            let shown = fit_ellipsis(c, &txt, &f.small, lr.w);
+            c.text(&shown, &f.small, col, lr, Align::Near, Align::Center);
+            if a.show_focus_ring && a.focus == Some(FocusId::NewVersion) {
+                draw_link_focus_ring(c, lr, k, p.accent);
+            }
+        }
+    }
+
+    if let Some(ub) = fl.update_btn {
+        let hover_t = anim_hover(an, a, HitTarget::UpdateBtn);
+        let press_t = anim_press(an, a, HitTarget::UpdateBtn);
+        draw_primary_button(
+            c,
+            ub,
+            lang::pick_for(cur_lang, TXT_UPDATE),
+            f,
+            p,
+            k,
+            false,
+            hover_t,
+            press_t,
+            a.show_focus_ring && a.focus == Some(FocusId::UpdateBtn),
+        );
+    }
+
+    if let Some(bar) = fl.progress_bar {
+        let rad = bar.h / 2.0;
+        c.fill_round(bar, rad, p.off, None);
+        if let Footer::Downloading(_, pct) = a.footer {
+            if *pct > 0 {
+                let fw = (bar.w * ((*pct).min(100) as f32 / 100.0))
+                    .round()
+                    .max(bar.h)
+                    .min(bar.w);
+                c.fill_round(Rect::new(bar.x, bar.y, fw, bar.h), rad, p.accent, None);
+            }
+        }
+    }
+
+    if let Some(rr) = fl.row_rect {
+        match a.footer {
+            Footer::Idle => {
+                let hover_t = anim_hover(an, a, HitTarget::CheckNow);
+                let col = Color::mix(p.side_link, p.text, 0.45 * hover_t);
+                draw_icon_row(
+                    c,
+                    rr,
+                    G_RESET,
+                    col,
+                    lang::pick_for(cur_lang, TXT_CHECK_UPDATES),
+                    col,
+                    f,
+                    k,
+                );
+                if a.show_focus_ring && a.focus == Some(FocusId::CheckNow) {
+                    draw_link_focus_ring(c, rr, k, p.accent);
+                }
+            }
+            Footer::Checking => {
+                draw_icon_row(
+                    c,
+                    rr,
+                    G_RESET,
+                    p.muted,
+                    lang::pick_for(cur_lang, TXT_CHECKING),
+                    p.muted,
+                    f,
+                    k,
+                );
+                if a.show_focus_ring && a.focus == Some(FocusId::CheckNow) {
+                    draw_link_focus_ring(c, rr, k, p.accent);
+                }
+            }
+            Footer::UpToDate => {
+                let hover_t = anim_hover(an, a, HitTarget::CheckNow);
+                let icon_col = Color::mix(p.side_link, p.text, 0.45 * hover_t);
+                let txt_col = Color::mix(p.muted, p.text, 0.45 * hover_t);
+                draw_icon_row(
+                    c,
+                    rr,
+                    G_CHECK,
+                    icon_col,
+                    lang::pick_for(cur_lang, TXT_UP_TO_DATE),
+                    txt_col,
+                    f,
+                    k,
+                );
+                if a.show_focus_ring && a.focus == Some(FocusId::CheckNow) {
+                    draw_link_focus_ring(c, rr, k, p.accent);
+                }
+            }
+            Footer::Offline | Footer::Failed => {
+                let hover_t = anim_hover(an, a, HitTarget::CheckNow);
+                let retry_col = Color::mix(p.side_link, p.text, 0.45 * hover_t);
+                let (msg, retry) = footer_error_texts(a.footer, cur_lang);
+                if fl.row_two_lines {
+                    let half = (rr.h / 2.0).floor();
+                    let top_r = Rect::new(rr.x, rr.y, rr.w, half);
+                    let bot_r = Rect::new(rr.x, rr.y + half, rr.w, rr.h - half);
+                    let shown_msg = fit_ellipsis(c, msg, &f.small, top_r.w);
+                    let shown_retry = fit_ellipsis(c, retry, &f.small, bot_r.w);
+                    c.text(&shown_msg, &f.small, p.muted, top_r, Align::Near, Align::Center);
+                    c.text(&shown_retry, &f.small, retry_col, bot_r, Align::Near, Align::Center);
+                } else {
+                    let gap = px(5.0, k);
+                    let retry_w = c.measure(retry, &f.small).0;
+                    let msg_max = (rr.w - retry_w - gap).max(px(20.0, k));
+                    let shown_msg = fit_ellipsis(c, msg, &f.small, msg_max);
+                    let msg_w = c.measure(&shown_msg, &f.small).0;
+                    c.text(
+                        &shown_msg,
+                        &f.small,
+                        p.muted,
+                        Rect::new(rr.x, rr.y, msg_w + 1.0, rr.h),
+                        Align::Near,
+                        Align::Center,
+                    );
+                    let rx = rr.x + msg_w + gap;
+                    let rem = (rr.right() - rx).max(px(12.0, k));
+                    let shown_retry = fit_ellipsis(c, retry, &f.small, rem);
+                    c.text(
+                        &shown_retry,
+                        &f.small,
+                        retry_col,
+                        Rect::new(rx, rr.y, rem + 1.0, rr.h),
+                        Align::Near,
+                        Align::Center,
+                    );
+                }
+                if a.show_focus_ring && a.focus == Some(FocusId::CheckNow) {
+                    draw_link_focus_ring(c, rr, k, p.accent);
+                }
+            }
+            Footer::Available(ref ver) => {
+                // Pie compacto: enlace que inicia la actualización directamente.
+                let hover_t = anim_hover(an, a, HitTarget::UpdateBtn);
+                let col = Color::mix(p.side_link, p.text, 0.45 * hover_t);
+                let txt = footer_new_version_text(ver, cur_lang);
+                let shown = fit_ellipsis(c, &txt, &f.small, rr.w);
+                c.text(&shown, &f.small, col, rr, Align::Near, Align::Center);
+                if a.show_focus_ring && a.focus == Some(FocusId::UpdateBtn) {
+                    draw_link_focus_ring(c, rr, k, p.accent);
+                }
+            }
+            Footer::Downloading(ref ver, pct) => {
+                let (left_txt, pct_txt) = footer_downloading_texts(ver, *pct, cur_lang);
+                let pct_w = c.measure(&pct_txt, &f.small).0;
+                let gap = px(6.0, k);
+                let left_w = (rr.w - pct_w - gap).max(px(20.0, k));
+                let shown_left = fit_ellipsis(c, &left_txt, &f.small, left_w);
+                c.text(
+                    &shown_left,
+                    &f.small,
+                    p.muted,
+                    Rect::new(rr.x, rr.y, left_w + 1.0, rr.h),
+                    Align::Near,
+                    Align::Center,
+                );
+                c.text(&pct_txt, &f.small, p.muted, rr, Align::Far, Align::Center);
+            }
+            Footer::Installing(_) => {
+                let txt = lang::pick_for(cur_lang, TXT_INSTALLING);
+                let shown = fit_ellipsis(c, txt, &f.small, rr.w);
+                c.text(&shown, &f.small, p.muted, rr, Align::Near, Align::Center);
+            }
+        }
     }
 }
 
@@ -3573,6 +3923,7 @@ struct SettingsWin {
     capture: Option<usize>,
     capture_msg: Option<String>,
     lang: Lang,
+    footer: Footer,
 }
 
 impl SettingsWin {
@@ -3592,6 +3943,7 @@ impl SettingsWin {
         let wheel_cache = build_wheel_bitmap(px(220.0, scale) as i32);
         let mut backbuf = Bitmap::new(cw, ch);
         let usage = stored_usage();
+        let footer = version::footer();
         let layout = {
             let canvas = backbuf.canvas();
             compute_layout(
@@ -3605,7 +3957,7 @@ impl SettingsWin {
                 &settings,
                 usage.as_ref(),
                 0.0,
-                version::available(),
+                &footer,
             )
         };
         Self {
@@ -3640,6 +3992,7 @@ impl SettingsWin {
             capture: None,
             capture_msg: None,
             lang: lang::current(),
+            footer,
         }
     }
 
@@ -3654,6 +4007,7 @@ impl SettingsWin {
             self.wheel_cache = build_wheel_bitmap(wheel_d);
         }
         let usage = stored_usage();
+        self.footer = version::footer();
         let lo = {
             let canvas = self.backbuf.canvas();
             compute_layout(
@@ -3667,15 +4021,14 @@ impl SettingsWin {
                 settings,
                 usage.as_ref(),
                 self.scroll_y,
-                version::available(),
+                &self.footer,
             )
         };
         self.scroll_y = self.scroll_y.clamp(0.0, lo.max_scroll);
-        if let Some(f) = self.focus {
-            if !lo.tab_order.iter().any(|(id, _)| *id == f) {
-                self.focus = None;
-            }
-        }
+        let focus = reconcile_focus(self.focus, &lo.tab_order);
+        // Si el foco salta solo a «Actualizar», que se vea antes de que Intro lo active.
+        self.show_focus_ring |= focus != self.focus && focus == Some(FocusId::UpdateBtn);
+        self.focus = focus;
         if let Some(h) = self.hover {
             if !lo.hits.iter().any(|&(_, t)| t == h) {
                 self.hover = None;
@@ -3744,6 +4097,7 @@ impl SettingsWin {
             draw_edit_text: false,
             capture: self.capture,
             capture_msg: self.capture_msg.as_deref(),
+            footer: &self.footer,
         };
         paint_all(&mut canvas, &args, &mut self.anims);
         drop(canvas);
@@ -3818,15 +4172,35 @@ fn with_win(f: impl FnOnce(&mut SettingsWin)) {
 
 // --- API pública (firmas fijas) ---
 
-pub fn open(owner: HWND) {
-    // Si ya existe, la traemos al frente y sincronizamos.
-    let existing = UI.with(|cell| {
+/// Devuelve el HWND de la ventana de Ajustes si está abierta y válida.
+pub(crate) fn open_hwnd() -> Option<HWND> {
+    UI.with(|cell| {
         cell.borrow()
             .as_ref()
             .map(|w| w.hwnd)
             .filter(|&h| !h.is_null() && unsafe { IsWindow(h) } != 0)
-    });
-    if let Some(hwnd) = existing {
+    })
+}
+
+/// Abre la página de lanzamientos en el navegador predeterminado.
+pub(crate) fn open_releases(hwnd: HWND) {
+    let verb = wide_str(OsStr::new("open"));
+    let url = wide_str(OsStr::new(version::RELEASES_URL));
+    unsafe {
+        ShellExecuteW(
+            hwnd,
+            verb.as_ptr(),
+            url.as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
+pub fn open(owner: HWND) {
+    // Si ya existe, la traemos al frente y sincronizamos.
+    if let Some(hwnd) = open_hwnd() {
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
             SetForegroundWindow(hwnd);
@@ -3834,6 +4208,8 @@ pub fn open(owner: HWND) {
         sync();
         return;
     }
+
+    version::check_on_open(widget::hwnd());
 
     let hinst = unsafe { GetModuleHandleW(ptr::null()) };
     register_class(hinst);
@@ -4064,7 +4440,15 @@ pub fn render_page(page: usize, scale: f32) -> Bitmap {
 }
 
 fn render_page_with(page: usize, scale: f32, settings: &Settings) -> Bitmap {
-    render_page_full(page, scale, settings, &app::consent(), stored_usage().as_ref())
+    let footer = version::footer();
+    render_page_full(
+        page,
+        scale,
+        settings,
+        &app::consent(),
+        stored_usage().as_ref(),
+        &footer,
+    )
 }
 
 fn render_page_full(
@@ -4073,6 +4457,7 @@ fn render_page_full(
     settings: &Settings,
     consent: &Consent,
     usage: Option<&Usage>,
+    footer: &Footer,
 ) -> Bitmap {
     let k = if scale.is_finite() {
         scale.clamp(0.5, 4.0)
@@ -4101,7 +4486,7 @@ fn render_page_full(
             settings,
             usage,
             0.0,
-            version::available(),
+            footer,
         );
         let args = PaintArgs {
             layout: &layout,
@@ -4124,6 +4509,7 @@ fn render_page_full(
             draw_edit_text: true,
             capture: None,
             capture_msg: None,
+            footer,
         };
         let mut anims = Anims::new();
         anims.begin(Instant::now(), false);
@@ -4294,20 +4680,9 @@ fn run_action(hwnd: HWND, action: Action) {
                 crate::request_refresh(false);
             }
         }
-        Action::OpenReleases => {
-            let verb = wide_str(OsStr::new("open"));
-            let url = wide_str(OsStr::new(version::RELEASES_URL));
-            unsafe {
-                ShellExecuteW(
-                    hwnd,
-                    verb.as_ptr(),
-                    url.as_ptr(),
-                    ptr::null(),
-                    ptr::null(),
-                    SW_SHOWNORMAL,
-                );
-            }
-        }
+        Action::OpenReleases => open_releases(hwnd),
+        Action::CheckNow => version::check_now(widget::hwnd()),
+        Action::StartUpdate => version::start_update(widget::hwnd()),
         Action::StartCapture(i) => {
             unsafe {
                 SetFocus(hwnd);
@@ -4759,6 +5134,21 @@ fn handle_capture_key(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> O
 
 // --- Lógica de teclado y ratón ---
 
+/// Ajusta el foco tras un cambio de estado del pie sin saltar nunca a Cerrar por accidente.
+fn reconcile_focus(
+    prev: Option<FocusId>,
+    tab_order: &[(FocusId, Option<Rect>)],
+) -> Option<FocusId> {
+    let f = prev?;
+    if tab_order.iter().any(|(id, _)| *id == f) {
+        return Some(f);
+    }
+    if f == FocusId::CheckNow && tab_order.iter().any(|(id, _)| *id == FocusId::UpdateBtn) {
+        return Some(FocusId::UpdateBtn);
+    }
+    None
+}
+
 fn handle_escape(hwnd: HWND) {
     let has_query = UI.with(|cell| {
         cell.borrow()
@@ -4836,6 +5226,8 @@ fn handle_keydown(hwnd: HWND, vk: u16) {
                 match f {
                     FocusId::Nav(i) => Action::ClearSearchAndSelect(i),
                     FocusId::NewVersion => Action::OpenReleases,
+                    FocusId::CheckNow if w.footer != Footer::Checking => Action::CheckNow,
+                    FocusId::UpdateBtn => Action::StartUpdate,
                     FocusId::Close => Action::CloseWindow,
                     FocusId::Row(id) => activate_row_key(w, id, &settings, &consent),
                     _ => Action::None,
@@ -5068,6 +5460,18 @@ fn handle_lbutton_down(hwnd: HWND, x: f32, y: f32, prev_cap: Option<usize>) {
                 w.focus = Some(FocusId::NewVersion);
                 w.hover = Some(HitTarget::NewVersion);
                 w.drag = Some(DragTarget::Press(HitTarget::NewVersion));
+                (true, None, true, false, false, true, Action::None)
+            }
+            Some(HitTarget::CheckNow) => {
+                w.focus = Some(FocusId::CheckNow);
+                w.hover = Some(HitTarget::CheckNow);
+                w.drag = Some(DragTarget::Press(HitTarget::CheckNow));
+                (true, None, true, false, false, true, Action::None)
+            }
+            Some(HitTarget::UpdateBtn) => {
+                w.focus = Some(FocusId::UpdateBtn);
+                w.hover = Some(HitTarget::UpdateBtn);
+                w.drag = Some(DragTarget::Press(HitTarget::UpdateBtn));
                 (true, None, true, false, false, true, Action::None)
             }
             Some(HitTarget::Close) => {
@@ -5549,6 +5953,8 @@ unsafe extern "system" fn wnd_proc(
                         match target {
                             HitTarget::Close => Action::CloseWindow,
                             HitTarget::NewVersion => Action::OpenReleases,
+                            HitTarget::CheckNow => Action::CheckNow,
+                            HitTarget::UpdateBtn => Action::StartUpdate,
                             HitTarget::ResetBtn => Action::ResetLook,
                             HitTarget::SaveFavBtn => Action::SaveFav,
                             HitTarget::RevokeBtn => Action::Revoke,
@@ -6112,72 +6518,263 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         assert!(lo.max_scroll > 0.0);
         assert!(lo.scroll_thumb.is_some());
     }
 
     #[test]
-    fn new_version_notice_layout_and_hits() {
+    fn footer_states_layout_all_languages_scales_and_low_window() {
         let _token = gfx::Token::start().expect("GDI+ debe iniciar");
         let settings = Settings::default();
-        let fonts = Fonts::new(1.0, &settings.font);
-        let mut scratch = Bitmap::new(920, 640);
+        let states = [
+            ("idle", Footer::Idle),
+            ("checking", Footer::Checking),
+            ("uptodate", Footer::UpToDate),
+            ("offline", Footer::Offline),
+            ("failed", Footer::Failed),
+            ("available", Footer::Available("1.4.0".into())),
+            ("downloading", Footer::Downloading("1.4.0".into(), 100)),
+            ("installing", Footer::Installing("1.4.0".into())),
+        ];
+        let mut scratch = Bitmap::new(1, 1);
         let canvas = scratch.canvas();
 
-        let with_nv = compute_layout(
-            &canvas,
-            &fonts,
-            1.0,
-            920.0,
-            640.0,
-            PAGE_APPEARANCE,
-            "",
-            &settings,
-            None,
-            0.0,
-            true,
-        );
-        let nv_rect = with_nv
-            .hits
-            .iter()
-            .find_map(|&(r, t)| (t == HitTarget::NewVersion).then_some(r))
-            .expect("debe existir HitTarget::NewVersion");
-        let last_nav = with_nv.nav_rects[NAV_ITEMS.len() - 1];
-        assert!(
-            nv_rect.y >= last_nav.bottom(),
-            "el aviso de versión no debe pisar el último ítem de navegación"
-        );
-        assert!(
-            nv_rect.bottom() <= with_nv.brand_rect.y && nv_rect.bottom() <= with_nv.close_btn.y,
-            "el aviso de versión debe quedar sobre la versión y el botón Cerrar sin solaparse"
-        );
-        let nv_pos = with_nv
-            .tab_order
-            .iter()
-            .position(|(id, _)| *id == FocusId::NewVersion);
-        let close_pos = with_nv
-            .tab_order
-            .iter()
-            .position(|(id, _)| *id == FocusId::Close);
-        assert_eq!(nv_pos.map(|i| i + 1), close_pos);
+        for info in &lang::LANGUAGES {
+            let ui_lang = info.lang;
+            for (case_tag, k, h) in [
+                ("1.0", 1.0f32, 640.0f32),
+                ("1.5", 1.5f32, 960.0f32),
+                ("low", 1.0f32, 552.0f32),
+            ] {
+                let w = px(BASE_W, k);
+                let fonts = Fonts::for_lang(k, &settings.font, ui_lang);
+                let side_w = px(SIDE_W, k);
 
-        let without_nv = compute_layout(
-            &canvas,
-            &fonts,
-            1.0,
-            920.0,
-            640.0,
-            PAGE_APPEARANCE,
-            "",
-            &settings,
-            None,
-            0.0,
-            false,
+                for (st_name, footer) in &states {
+                    let tag = format!("{}/{case_tag}/{st_name}", info.code);
+                    let lo = compute_layout_in(
+                        &canvas,
+                        &fonts,
+                        k,
+                        w,
+                        h,
+                        PAGE_APPEARANCE,
+                        "",
+                        &settings,
+                        None,
+                        0.0,
+                        footer,
+                        ui_lang,
+                    );
+                    let last_nav = lo.nav_rects[NAV_ITEMS.len() - 1];
+                    let fl = &lo.footer;
+                    if case_tag == "low" {
+                        assert!(fl.compact, "{tag}: ventana baja debe usar pie compacto");
+                        assert!(fl.brand_rect.is_none(), "{tag}: compacto sin marca");
+                        assert!(fl.update_btn.is_none(), "{tag}: compacto sin botón");
+                        assert!(fl.progress_bar.is_none(), "{tag}: compacto sin barra");
+                    } else {
+                        assert!(!fl.compact, "{tag}: alto normal no debe compactar");
+                    }
+
+                    // Todos los rectángulos del pie dentro de la barra lateral, entre nav y Cerrar.
+                    let rects = [
+                        ("brand", fl.brand_rect),
+                        ("link", fl.link_rect),
+                        ("row", fl.row_rect),
+                        ("btn", fl.update_btn),
+                        ("bar", fl.progress_bar),
+                    ];
+                    let mut prev_bottom: Option<f32> = None;
+                    for (rname, opt_r) in rects {
+                        if let Some(r) = opt_r {
+                            assert!(
+                                r.x >= 0.0 && r.right() <= side_w + 0.5,
+                                "{tag}: {rname} fuera de la barra lateral: {:?}",
+                                r
+                            );
+                            assert!(
+                                r.y >= last_nav.bottom() - 0.5,
+                                "{tag}: {rname} ({}) pisa el último ítem de nav ({})",
+                                r.y,
+                                last_nav.bottom()
+                            );
+                            assert!(
+                                r.bottom() <= lo.close_btn.y + 0.5,
+                                "{tag}: {rname} ({}) pisa Cerrar ({})",
+                                r.bottom(),
+                                lo.close_btn.y
+                            );
+                            if let Some(pb) = prev_bottom {
+                                assert!(
+                                    r.y >= pb - 0.5,
+                                    "{tag}: {rname} ({}) pisa elemento superior ({})",
+                                    r.y,
+                                    pb
+                                );
+                            }
+                            prev_bottom = Some(r.bottom());
+                        }
+                    }
+
+                    // Sin recortes con puntos suspensivos en alto normal.
+                    if !fl.compact {
+                        let gw_reset = canvas.measure(G_RESET, &fonts.small_glyph).0 + px(5.0, k);
+                        let gw_check = canvas.measure(G_CHECK, &fonts.small_glyph).0 + px(5.0, k);
+                        match footer {
+                            Footer::Idle => {
+                                let rr = fl.row_rect.unwrap();
+                                let txt = lang::pick_for(ui_lang, TXT_CHECK_UPDATES);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, txt, &fonts.small, rr.w - gw_reset),
+                                    txt,
+                                    "{tag}: texto recortado: {txt:?}"
+                                );
+                            }
+                            Footer::Checking => {
+                                let rr = fl.row_rect.unwrap();
+                                let txt = lang::pick_for(ui_lang, TXT_CHECKING);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, txt, &fonts.small, rr.w - gw_reset),
+                                    txt,
+                                    "{tag}: texto recortado: {txt:?}"
+                                );
+                            }
+                            Footer::UpToDate => {
+                                let rr = fl.row_rect.unwrap();
+                                let txt = lang::pick_for(ui_lang, TXT_UP_TO_DATE);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, txt, &fonts.small, rr.w - gw_check),
+                                    txt,
+                                    "{tag}: texto recortado: {txt:?}"
+                                );
+                            }
+                            Footer::Offline | Footer::Failed => {
+                                let rr = fl.row_rect.unwrap();
+                                let (msg, retry) = footer_error_texts(footer, ui_lang);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, msg, &fonts.small, rr.w),
+                                    msg,
+                                    "{tag}: mensaje recortado: {msg:?}"
+                                );
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, retry, &fonts.small, rr.w),
+                                    retry,
+                                    "{tag}: reintentar recortado: {retry:?}"
+                                );
+                            }
+                            Footer::Available(ver) => {
+                                let lr = fl.link_rect.unwrap();
+                                let ltxt = footer_new_version_text(ver, ui_lang);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, &ltxt, &fonts.small, lr.w),
+                                    ltxt,
+                                    "{tag}: enlace recortado: {ltxt:?}"
+                                );
+                                let ub = fl.update_btn.unwrap();
+                                let btxt = lang::pick_for(ui_lang, TXT_UPDATE);
+                                let bmax = ub.w - px(16.0, k);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, btxt, &fonts.row_title, bmax),
+                                    btxt,
+                                    "{tag}: botón recortado: {btxt:?}"
+                                );
+                            }
+                            Footer::Downloading(ver, pct) => {
+                                let rr = fl.row_rect.unwrap();
+                                let (ltxt, rtxt) = footer_downloading_texts(ver, *pct, ui_lang);
+                                let rw = canvas.measure(&rtxt, &fonts.small).0;
+                                let lmax = rr.w - rw - px(6.0, k);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, &ltxt, &fonts.small, lmax),
+                                    ltxt,
+                                    "{tag}: descarga recortada: {ltxt:?}"
+                                );
+                            }
+                            Footer::Installing(_) => {
+                                let rr = fl.row_rect.unwrap();
+                                let txt = lang::pick_for(ui_lang, TXT_INSTALLING);
+                                assert_eq!(
+                                    fit_ellipsis(&canvas, txt, &fonts.small, rr.w),
+                                    txt,
+                                    "{tag}: instalando recortado: {txt:?}"
+                                );
+                            }
+                        }
+                    }
+
+                    // Orden de tabulación del pie: enlace, fila o botón, y Cerrar al final.
+                    let n = lo.tab_order.len();
+                    assert_eq!(lo.tab_order[n - 1].0, FocusId::Close, "{tag}: Cerrar al final");
+                    let tail: Vec<FocusId> = lo
+                        .tab_order
+                        .iter()
+                        .map(|(f, _)| *f)
+                        .filter(|f| {
+                            matches!(
+                                f,
+                                FocusId::NewVersion
+                                    | FocusId::CheckNow
+                                    | FocusId::UpdateBtn
+                                    | FocusId::Close
+                            )
+                        })
+                        .collect();
+                    let expected_tail: Vec<FocusId> = match footer {
+                        Footer::Idle
+                        | Footer::Checking
+                        | Footer::UpToDate
+                        | Footer::Offline
+                        | Footer::Failed => {
+                            vec![FocusId::CheckNow, FocusId::Close]
+                        }
+                        Footer::Downloading(..) | Footer::Installing(_) => {
+                            vec![FocusId::Close]
+                        }
+                        Footer::Available(_) if fl.compact => {
+                            vec![FocusId::UpdateBtn, FocusId::Close]
+                        }
+                        Footer::Available(_) => {
+                            vec![FocusId::NewVersion, FocusId::UpdateBtn, FocusId::Close]
+                        }
+                    };
+                    assert_eq!(tail, expected_tail, "{tag}: orden de tabulación del pie");
+                    if matches!(footer, Footer::Checking) {
+                        assert!(
+                            !lo.hits.iter().any(|&(_, t)| t == HitTarget::CheckNow),
+                            "{tag}: Checking no debe ser clicable"
+                        );
+                    }
+                }
+            }
+        }
+
+        // Transiciones de foco al cambiar de estado del pie (nunca salta a Cerrar).
+        let order_checking = vec![(FocusId::CheckNow, None), (FocusId::Close, None)];
+        let order_avail = vec![
+            (FocusId::NewVersion, None),
+            (FocusId::UpdateBtn, None),
+            (FocusId::Close, None),
+        ];
+        let order_downloading = vec![(FocusId::Close, None)];
+        assert_eq!(
+            reconcile_focus(Some(FocusId::CheckNow), &order_checking),
+            Some(FocusId::CheckNow)
         );
-        assert!(!without_nv.hits.iter().any(|&(_, t)| t == HitTarget::NewVersion));
-        assert!(!without_nv.tab_order.iter().any(|(id, _)| *id == FocusId::NewVersion));
+        assert_eq!(
+            reconcile_focus(Some(FocusId::CheckNow), &order_avail),
+            Some(FocusId::UpdateBtn)
+        );
+        assert_eq!(
+            reconcile_focus(Some(FocusId::UpdateBtn), &order_downloading),
+            None
+        );
+        assert_eq!(
+            reconcile_focus(Some(FocusId::NewVersion), &order_downloading),
+            None
+        );
     }
 
     #[test]
@@ -6271,7 +6868,7 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         let lo_search_off = compute_layout(
             &canvas,
@@ -6284,7 +6881,7 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         assert!(!has_row(&lo_page_off) && !has_hit(&lo_page_off) && !has_tab(&lo_page_off));
         assert!(!has_row(&lo_search_off) && !has_hit(&lo_search_off) && !has_tab(&lo_search_off));
@@ -6302,7 +6899,7 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         let lo_search_on = compute_layout(
             &canvas,
@@ -6315,7 +6912,7 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         assert!(has_row(&lo_page_on) && has_hit(&lo_page_on) && has_tab(&lo_page_on));
         assert!(has_row(&lo_search_on) && has_hit(&lo_search_on) && has_tab(&lo_search_on));
@@ -6349,9 +6946,33 @@ mod tests {
             ("error/bg", p.error, p.bg),
             ("nav_idle/side", p.nav_idle, p.side),
             ("nav_idle/nav_hover", p.nav_idle, p.nav_hover),
+            ("side_link/side", p.side_link, p.side),
         ] {
             let r = util::contrast_ratio(fg, bg);
             assert!(r >= 4.5, "paleta clara {name}: contraste {r:.2} < 4.5");
+        }
+        // Enlaces del pie alcanzan >= 4.5:1 sobre p.side en ambos modos con cualquier color `bar`.
+        let mut bars = vec![
+            Color::WHITE,
+            Color::BLACK,
+            Color::rgb(0xFF, 0xFF, 0x00),
+            Color::rgb(0x00, 0xFF, 0x6A),
+            Color::rgb(0x80, 0x80, 0x80),
+        ];
+        for &(_, cols) in &THEMES {
+            if let Some(c) = Color::from_hex(cols[2]) {
+                bars.push(c);
+            }
+        }
+        for dark in [false, true] {
+            for &bar in &bars {
+                let pal = Palette::for_mode(dark, bar);
+                let r = util::contrast_ratio(pal.side_link, pal.side);
+                assert!(
+                    r >= 4.5,
+                    "side_link (dark={dark}, bar={bar:?}): contraste {r:.2} < 4.5"
+                );
+            }
         }
     }
 
@@ -6375,7 +6996,7 @@ mod tests {
             &settings,
             None,
             0.0,
-            false,
+            &Footer::Idle,
         );
         let rows: Vec<RowId> = lo
             .blocks
@@ -6517,7 +7138,7 @@ mod tests {
                 &settings,
                 Some(&no_cache),
                 0.0,
-                false,
+                &Footer::Idle,
                 ui_lang,
             );
             for (tag, sample_u) in [
@@ -6537,7 +7158,7 @@ mod tests {
                     &settings,
                     sample_u,
                     0.0,
-                    false,
+                    &Footer::Idle,
                     ui_lang,
                 );
                 let mut prev_bottom = 0.0f32;
@@ -6646,7 +7267,7 @@ mod tests {
             &settings,
             Some(&demo_off),
             0.0,
-            false,
+            &Footer::Idle,
         );
         let names_count = lo_search
             .blocks
@@ -6727,13 +7348,20 @@ mod tests {
             "permisos",
         ];
         for (i, name) in names.iter().enumerate() {
-            let bmp = render_page_full(i, 1.0, &s, &consent_on, Some(&demo_on));
+            let bmp = render_page_full(i, 1.0, &s, &consent_on, Some(&demo_on), &Footer::Idle);
             assert_eq!(bmp.width(), 920);
             assert_eq!(bmp.height(), 640);
             bmp.save_png(&out_dir.join(format!("{}_{}.png", i, name)))
                 .expect("guardar PNG");
         }
-        let bmp_sin = render_page_full(PAGE_USAGE, 1.0, &s, &consent_off, Some(&demo_off));
+        let bmp_sin = render_page_full(
+            PAGE_USAGE,
+            1.0,
+            &s,
+            &consent_off,
+            Some(&demo_off),
+            &Footer::Idle,
+        );
         assert_eq!(bmp_sin.width(), 920);
         assert_eq!(bmp_sin.height(), 640);
         bmp_sin
@@ -6743,12 +7371,53 @@ mod tests {
         let mut s_tira = s.clone();
         s_tira.taskbar = true;
         s_tira.keep_floating = true;
-        let bmp_tira = render_page_full(PAGE_WINDOW, 1.0, &s_tira, &consent_on, Some(&demo_on));
+        let bmp_tira = render_page_full(
+            PAGE_WINDOW,
+            1.0,
+            &s_tira,
+            &consent_on,
+            Some(&demo_on),
+            &Footer::Idle,
+        );
         assert_eq!(bmp_tira.width(), 920);
         assert_eq!(bmp_tira.height(), 640);
         bmp_tira
             .save_png(&out_dir.join("3_ventana_tira.png"))
             .expect("guardar PNG");
+
+        // Una página completa con versión disponible y recortes de la barra lateral para cada estado del pie.
+        let avail = Footer::Available("1.4.0".into());
+        let bmp_avail = render_page_full(PAGE_ALERTS, 1.0, &s, &consent_on, Some(&demo_on), &avail);
+        assert_eq!(bmp_avail.width(), 920);
+        assert_eq!(bmp_avail.height(), 640);
+        bmp_avail
+            .save_png(&out_dir.join("4_avisos_disponible.png"))
+            .expect("guardar PNG");
+
+        let side_w = SIDE_W as i32;
+        let footer_states = [
+            ("idle", Footer::Idle),
+            ("checking", Footer::Checking),
+            ("uptodate", Footer::UpToDate),
+            ("offline", Footer::Offline),
+            ("failed", Footer::Failed),
+            ("available", avail),
+            ("downloading", Footer::Downloading("1.4.0".into(), 42)),
+            ("installing", Footer::Installing("1.4.0".into())),
+        ];
+        for (st_name, ft) in &footer_states {
+            let full = render_page_full(PAGE_APPEARANCE, 1.0, &s, &consent_on, Some(&demo_on), ft);
+            let mut side = Bitmap::new(side_w, full.height());
+            let src = full.pixels();
+            let dst = side.pixels_mut();
+            let fw = full.width() as usize;
+            let sw = side_w as usize;
+            for y in 0..full.height() as usize {
+                dst[y * sw..(y + 1) * sw].copy_from_slice(&src[y * fw..y * fw + sw]);
+            }
+            side.save_png(&out_dir.join(format!("pie_{}.png", st_name)))
+                .expect("guardar PNG del pie");
+        }
     }
 
     // Herramienta manual: guarda fotogramas PNG en AQB_FRAMES para revisarlos a ojo.
@@ -6787,7 +7456,7 @@ mod tests {
                 &settings,
                 None,
                 0.0,
-                false,
+                &Footer::Idle,
             )
         };
         let base0 = Instant::now();
@@ -6816,6 +7485,7 @@ mod tests {
                 draw_edit_text: true,
                 capture: None,
                 capture_msg: None,
+                footer: &Footer::Idle,
             };
             an0.begin(base0, true);
             paint_all(&mut canvas, &init_args, &mut an0);
@@ -6847,6 +7517,7 @@ mod tests {
                     draw_edit_text: true,
                     capture: None,
                     capture_msg: None,
+                    footer: &Footer::Idle,
                 };
                 an0.begin(t, true);
                 let t0 = Instant::now();
@@ -6875,7 +7546,7 @@ mod tests {
                 &settings2,
                 None,
                 0.0,
-                false,
+                &Footer::Idle,
             )
         };
         let base2 = Instant::now();
@@ -6903,6 +7574,7 @@ mod tests {
                 draw_edit_text: true,
                 capture: None,
                 capture_msg: None,
+                footer: &Footer::Idle,
             };
             an2.begin(base2, true);
             paint_all(&mut canvas, &init_args, &mut an2);
@@ -6934,6 +7606,7 @@ mod tests {
                     draw_edit_text: true,
                     capture: None,
                     capture_msg: None,
+                    footer: &Footer::Idle,
                 };
                 an2.begin(t, true);
                 let t0 = Instant::now();

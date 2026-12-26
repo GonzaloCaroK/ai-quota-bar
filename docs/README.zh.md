@@ -60,7 +60,7 @@ irm https://raw.githubusercontent.com/JordyJ0estar/ai-quota-bar/main/obtener.ps1
 
 ### 更新或卸载
 
-要更新，使用以上任意一种方式重新安装即可：你的设置和权限都会保留。当前版本号显示在“设置”的左下角；如果有新版本，那里会直接出现下载链接。小组件绝不会自动更新。
+要更新，使用以上任意一种方式重新安装即可：你的设置和权限都会保留。当前版本号显示在“设置”的左下角；旁边的“检查更新”会立即查询。如果有新版本，Windows 会提醒一次，那里也会出现“更新”按钮：它从 GitHub 下载 zip，校验 SHA-256，然后打开安装程序，由你确认。没有你的点击，小组件绝不会下载或安装任何内容。校验值能发现损坏的下载，但它与 zip 来自同一处：如果 GitHub 账户被盗，它无法保护你。
 
 要卸载：在开始菜单中点击“卸载 AI Quota Bar”。
 
@@ -75,7 +75,7 @@ irm https://raw.githubusercontent.com/JordyJ0estar/ai-quota-bar/main/obtener.ps1
 | Gemini 限额 | Antigravity CLI 的 `agy usage`。 |
 | Gemini Token | Antigravity 本地数据库。仅读取计数和时间戳。 |
 | 项目和模型名称 | 同样来自 Claude Code 和 Antigravity 的本地日志。默认关闭，由你开启。只保存文件夹名称，不保存路径，且不会离开你的电脑。 |
-| 新版本检查 | `api.github.com`，每天一次。不发送你的个人数据；GitHub 会像任何网站一样看到你的 IP。 |
+| 新版本检查 | `api.github.com`，每 6 小时一次，以及打开设置和点击“检查更新”时。zip 来自 `github.com`，仅在你点击“更新”时下载。不发送你的个人数据；GitHub 会像任何网站一样看到你的 IP。 |
 
 新版本检查是唯一不会在打开时询问权限的项目：它默认开启，可在 设置 › 提醒 中关闭。
 

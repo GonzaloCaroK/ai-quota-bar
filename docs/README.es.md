@@ -60,7 +60,7 @@ El programa no está firmado, así que Windows puede mostrar un aviso al abrirlo
 
 ### Actualizar o quitar
 
-Para actualizar, instala de nuevo por cualquiera de los tres caminos: se conservan tus ajustes y permisos. La versión instalada aparece en Ajustes, abajo a la izquierda; si hay una más nueva, ahí mismo verás un enlace para descargarla. El widget nunca se actualiza solo.
+Para actualizar, instala de nuevo por cualquiera de los tres caminos: se conservan tus ajustes y permisos. La versión instalada aparece en Ajustes, abajo a la izquierda; a su lado, «Buscar actualizaciones» consulta en el momento. Si hay una más nueva, Windows te avisa una vez y ahí aparece el botón «Actualizar»: descarga el zip de GitHub, comprueba su SHA-256 y abre el instalador, donde confirmas. El widget nunca descarga ni instala nada sin tu clic. La huella detecta descargas dañadas, pero viene del mismo sitio que el zip: no te protegería si alguien entrara en la cuenta de GitHub.
 
 Para quitarlo: «Desinstalar AI Quota Bar» en el menú Inicio.
 
@@ -75,7 +75,7 @@ Cada fuente se activa con su propio permiso. La primera vez que abres el program
 | Límites de Gemini | `agy usage`, de la CLI de Antigravity. |
 | Tokens de Gemini | Bases locales de Antigravity. Solo se leen contadores y fechas. |
 | Nombres de proyecto y modelo | Los mismos registros locales de Claude Code y Antigravity. Apagado hasta que lo actives. Solo se guarda el nombre de la carpeta, no la ruta, y no sale de tu PC. |
-| Versión nueva | `api.github.com`, una vez al día. No envía datos tuyos; GitHub ve tu IP, como cualquier web. |
+| Versión nueva | `api.github.com`, cada 6 horas, al abrir Ajustes y al pulsar «Buscar actualizaciones». El zip viene de `github.com`, solo si pulsas «Actualizar». No envía datos tuyos; GitHub ve tu IP, como cualquier web. |
 
 La consulta de versión nueva es la única que no pide permiso al abrir: viene activada y se apaga en Ajustes › Avisos.
 
@@ -106,7 +106,7 @@ Se hace a mano: el flujo de `.github/workflows/version.yml` no arranca mientras 
    ```powershell
    cargo test --locked
    cargo build --release --locked
-   $d = 'target\publicar\v1.3.0'
+   $d = 'target\publicar\v1.4.0'
    New-Item -ItemType Directory "$d\AIQuotaBar" | Out-Null
    Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1, LICENSE, THIRD-PARTY-LICENSES.txt "$d\AIQuotaBar"
    Compress-Archive "$d\AIQuotaBar" "$d\AIQuotaBar.zip"
@@ -114,7 +114,7 @@ Se hace a mano: el flujo de `.github/workflows/version.yml` no arranca mientras 
    "$h  AIQuotaBar.zip" | Set-Content "$d\AIQuotaBar.zip.sha256" -Encoding ascii
    ```
 
-3. Guarda el cambio y sube la etiqueta: `git tag v1.3.0` y `git push origin main v1.3.0`.
+3. Guarda el cambio y sube la etiqueta: `git tag v1.4.0` y `git push origin main v1.4.0`.
 4. En GitHub › Releases, crea la versión con esa etiqueta, sube `AIQuotaBar.zip` y `AIQuotaBar.zip.sha256`, y márcala como la última.
 
 No cambies los nombres de esos dos archivos: los enlaces de descarga y `obtener.ps1` dependen de ellos.

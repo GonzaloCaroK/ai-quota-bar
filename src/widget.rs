@@ -54,8 +54,10 @@ use crate::place;
 use crate::plan::NeedsSession;
 use crate::settings_ui;
 use crate::strip;
+use crate::tr;
 use crate::tray::{self, MenuAction, Tray, APP_NAME, WM_APP_TRAY};
 use crate::util::{self, now_ms, wide_str, LocalTz};
+use crate::version;
 
 pub const WM_APP_VIEW: u32 = WM_APP + 1;
 pub const WM_APP_BENCH: u32 = WM_APP + 3;
@@ -225,6 +227,8 @@ thread_local! {
     static WIDGET: RefCell<Option<WidgetState>> = const { RefCell::new(None) };
     static TRAY: RefCell<Option<Tray>> = const { RefCell::new(None) };
     static NOTICE_ON: Cell<bool> = const { Cell::new(false) };
+    static LAST_NOTICE_VERSION: Cell<bool> = const { Cell::new(false) };
+    static VERSION_NOTIFYING: Cell<bool> = const { Cell::new(false) };
     static PLACING: Cell<bool> = const { Cell::new(false) };
     static SEEN: RefCell<Option<SeenMap>> = const { RefCell::new(None) };
     static PACE: RefCell<Pace> = RefCell::new(Pace::default());
@@ -802,18 +806,14 @@ fn update_tray_visibility() {
 }
 
 /// Muestra un aviso en el globo de Windows; en modo barra enciende el ícono 60 s para alojarlo.
-fn show_notice(text: &str) -> bool {
+fn show_notice(title: &str, text: &str) -> bool {
     let h = hwnd();
     if h.is_null() {
         return false;
     }
     NOTICE_ON.with(|n| n.set(true));
     update_tray_visibility();
-    let op = TRAY.with(|t| {
-        t.borrow()
-            .as_ref()
-            .and_then(|tr| tr.notice_op(lang::t("Límites de uso", "Usage limits"), text))
-    });
+    let op = TRAY.with(|t| t.borrow().as_ref().and_then(|tr| tr.notice_op(title, text)));
     let ok = op.is_some() && tray::apply_op(op);
     unsafe {
         SetTimer(h, TIMER_NOTICE, 60_000, None);
@@ -872,7 +872,8 @@ fn check_notices(quotas: &[Quota]) {
             SEEN.with(|c| *c.borrow_mut() = Some(next.clone()));
             notices::save(&paths, &next);
         }
-    } else if show_notice(&lines.join("\n")) {
+    } else if show_notice(lang::t("Límites de uso", "Usage limits"), &lines.join("\n")) {
+        LAST_NOTICE_VERSION.with(|c| c.set(false));
         SEEN.with(|c| *c.borrow_mut() = Some(next.clone()));
         notices::save(&paths, &next);
     }
@@ -2171,6 +2172,10 @@ fn menu_anchor(hwnd: HWND, pt: POINT, from_strip: bool) -> PopupAnchor {
 
 fn run_menu_action(h: HWND, action: MenuAction) {
     match action {
+        MenuAction::Update => {
+            version::start_update(h);
+            settings_ui::open(h);
+        }
         MenuAction::ReactivateSession => crate::request_reactivate(),
         MenuAction::Settings => settings_ui::open(h),
         MenuAction::Refresh => crate::request_refresh(true),
@@ -2204,7 +2209,12 @@ fn open_context_menu(from_strip: bool) {
         })
     });
     let anchor = menu_anchor(h, pt, from_strip);
-    if let Some(action) = tray::show_context_menu(h, &s, session, anchor) {
+    let update = if app::is_bench() {
+        None
+    } else {
+        version::available()
+    };
+    if let Some(action) = tray::show_context_menu(h, &s, session, update.as_deref(), anchor) {
         run_menu_action(h, action);
     }
 }
@@ -2373,6 +2383,45 @@ unsafe extern "system" fn widget_wnd_proc(
         }
         WM_APP_VERSION => {
             settings_ui::sync();
+            if !app::is_bench() && !crate::is_revoked() {
+                // Evita mostrar el mismo globo dos veces ante mensajes reentrantes.
+                if !VERSION_NOTIFYING.with(|c| c.replace(true)) {
+                    struct NoticeGuard;
+                    impl Drop for NoticeGuard {
+                        fn drop(&mut self) {
+                            VERSION_NOTIFYING.with(|c| c.set(false));
+                        }
+                    }
+                    let _guard = NoticeGuard;
+                    if let Some(ver) = version::take_notice() {
+                        let title = tr!(
+                            "Hay una versión nueva: {}",
+                            "New version available: {}",
+                            &ver
+                        );
+                        let text = lang::t(
+                            "Haz clic para abrir Ajustes y actualizar.",
+                            "Click to open Settings and update.",
+                        );
+                        let prev = LAST_NOTICE_VERSION.with(|c| c.replace(true));
+                        if show_notice(&title, text) {
+                            version::mark_notified();
+                        } else {
+                            LAST_NOTICE_VERSION.with(|c| c.set(prev));
+                        }
+                    }
+                }
+                if !crate::dialog::is_open() {
+                    if let Some(err) = version::take_failure() {
+                        let s = app::settings();
+                        let pal = settings_ui::Palette::from_settings(&s);
+                        let owner = settings_ui::open_hwnd().unwrap_or(hwnd);
+                        if crate::dialog::ask(owner, &crate::dialog::update_failed(err), pal) {
+                            settings_ui::open_releases(owner);
+                        }
+                    }
+                }
+            }
             0
         }
         WM_APP_BENCH => {
@@ -2384,8 +2433,14 @@ unsafe extern "system" fn widget_wnd_proc(
         }
         WM_APP_TRAY => {
             let ev = (lparam & 0xFFFF) as u32;
-            if ev == WM_LBUTTONUP || ev == NIN_BALLOONUSERCLICK {
+            if ev == WM_LBUTTONUP {
                 show_front();
+            } else if ev == NIN_BALLOONUSERCLICK {
+                if LAST_NOTICE_VERSION.with(Cell::get) {
+                    settings_ui::open(hwnd);
+                } else {
+                    show_front();
+                }
             } else if ev == WM_RBUTTONUP || ev == WM_CONTEXTMENU {
                 open_context_menu(false);
             }

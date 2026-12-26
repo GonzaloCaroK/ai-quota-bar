@@ -60,7 +60,7 @@ Le programme n'est pas signé : Windows peut afficher un avertissement à l'ouve
 
 ### Mettre à jour ou désinstaller
 
-Pour mettre à jour, relancez l'installation par l'une des trois méthodes : vos paramètres et autorisations sont conservés. La version installée apparaît en bas à gauche de Paramètres ; si une version plus récente existe, un lien de téléchargement s'y affiche. Le widget ne se met jamais à jour tout seul.
+Pour mettre à jour, relancez l'installation par l'une des trois méthodes : vos paramètres et autorisations sont conservés. La version installée apparaît en bas à gauche de Paramètres ; à côté, « Vérifier les mises à jour » interroge GitHub immédiatement. Si une version plus récente existe, Windows vous avertit une fois et le bouton « Mettre à jour » y apparaît : il télécharge le zip depuis GitHub, vérifie son SHA-256 et ouvre l'installateur, où vous confirmez. Le widget ne télécharge et n'installe jamais rien sans votre clic. L'empreinte détecte les téléchargements endommagés, mais elle vient du même endroit que le zip : elle ne vous protégerait pas si le compte GitHub était compromis.
 
 Pour le supprimer : « Désinstaller AI Quota Bar » dans le menu Démarrer.
 
@@ -75,7 +75,7 @@ Chaque source s'active avec sa propre autorisation. Au premier lancement, une se
 | Limites Gemini | `agy usage`, depuis la CLI d'Antigravity. |
 | Tokens Gemini | Bases locales d'Antigravity. Seuls les compteurs et horodatages sont lus. |
 | Noms de projet et de modèle | Les mêmes journaux locaux de Claude Code et d'Antigravity. Désactivé jusqu'à ce que vous l'activiez. Seul le nom du dossier est conservé, pas le chemin, et il ne quitte pas votre PC. |
-| Nouvelle version | `api.github.com`, une fois par jour. N'envoie aucune de vos données ; GitHub voit votre adresse IP, comme tout site web. |
+| Nouvelle version | `api.github.com`, toutes les 6 heures, à l'ouverture de Paramètres et quand vous cliquez sur « Vérifier les mises à jour ». Le zip vient de `github.com`, uniquement si vous cliquez sur « Mettre à jour ». N'envoie aucune de vos données ; GitHub voit votre adresse IP, comme tout site web. |
 
 La vérification de nouvelle version est la seule qui ne demande pas d'autorisation au lancement : elle est activée par défaut et se désactive dans Paramètres › Alertes.
 

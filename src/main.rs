@@ -693,8 +693,8 @@ fn start_worker(hwnd_raw: isize, initial_consent: Consent, initial_show: Show) {
             let mut claude = Claude::new(&paths);
             let mut plan = Plan::new(&paths);
             let mut gemini = Gemini::new(&paths);
-            let mut checker = version::Checker::new(&paths);
             let mut pending_login: Option<PendingLogin> = None;
+            version::clean_leftovers();
 
             loop {
                 let first = match pending_login.as_ref() {
@@ -762,7 +762,7 @@ fn start_worker(hwnd_raw: isize, initial_consent: Consent, initial_show: Show) {
                             if worker_off() {
                                 break;
                             }
-                            if checker.run() {
+                            if version::check_auto() {
                                 unsafe {
                                     PostMessageW(hwnd_raw as HWND, widget::WM_APP_VERSION, 0, 0);
                                 }
@@ -834,7 +834,7 @@ fn start_worker(hwnd_raw: isize, initial_consent: Consent, initial_show: Show) {
                             if worker_off() {
                                 break;
                             }
-                            if checker.run() {
+                            if version::check_auto() {
                                 unsafe {
                                     PostMessageW(hwnd_raw as HWND, widget::WM_APP_VERSION, 0, 0);
                                 }
@@ -1054,7 +1054,7 @@ fn run_bench() {
         .iter()
         .find(|p| p.name == "Claude")
         .and_then(|p| p.action);
-    let menu_items = tray::context_menu_items(&menu_settings, menu_session);
+    let menu_items = tray::context_menu_items(&menu_settings, menu_session, None);
     let menu_pal = menu::MenuPalette::from_settings(&menu_settings);
     let _ = menu::render_offscreen(&menu_items, &menu_pal, scale, None)
         .save_png(&bench_sibling(&ctx.file, "-menu.png"));

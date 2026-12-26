@@ -539,19 +539,24 @@ pub fn contrast_ratio(a: Color, b: Color) -> f64 {
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// Si `accent` no llega a 3:1 sobre `bg`, lo mezcla hacia `toward` en pasos chicos hasta lograrlo.
-pub fn readable_accent(accent: Color, bg: Color, toward: Color) -> Color {
-    if contrast_ratio(accent, bg) >= 3.0 {
+/// Si `accent` no llega a `min_ratio` sobre `bg`, lo mezcla hacia `toward` en pasos chicos hasta lograrlo.
+pub fn readable_accent_min(accent: Color, bg: Color, toward: Color, min_ratio: f64) -> Color {
+    if contrast_ratio(accent, bg) >= min_ratio {
         return accent;
     }
     const STEPS: u32 = 40;
     for step in 1..=STEPS {
         let cand = Color::mix(accent, toward, step as f32 / STEPS as f32);
-        if contrast_ratio(cand, bg) >= 3.0 {
+        if contrast_ratio(cand, bg) >= min_ratio {
             return cand;
         }
     }
     toward
+}
+
+/// Si `accent` no llega a 3:1 sobre `bg`, lo mezcla hacia `toward` en pasos chicos hasta lograrlo.
+pub fn readable_accent(accent: Color, bg: Color, toward: Color) -> Color {
+    readable_accent_min(accent, bg, toward, 3.0)
 }
 
 #[cfg(test)]
@@ -638,6 +643,12 @@ mod tests {
                     contrast_ratio(adj, bg) >= 3.0,
                     "contraste insuficiente para {sample:?} sobre {bg:?}: {:.2}",
                     contrast_ratio(adj, bg)
+                );
+                let adj_aa = readable_accent_min(sample, bg, text, 4.5);
+                assert!(
+                    contrast_ratio(adj_aa, bg) >= 4.5,
+                    "contraste AA insuficiente para {sample:?} sobre {bg:?}: {:.2}",
+                    contrast_ratio(adj_aa, bg)
                 );
             }
         }

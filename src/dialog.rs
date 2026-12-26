@@ -26,13 +26,13 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
-    GetWindowLongPtrW, IsWindow, IsWindowVisible, LoadCursorW, PostQuitMessage, PostThreadMessageW,
-    RegisterClassExW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HTCLIENT, IDC_ARROW, IDC_HAND, MSG,
-    SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOW, SW_SHOWNORMAL, WM_CAPTURECHANGED, WM_CLOSE,
-    WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_NCDESTROY, WM_NULL, WM_PAINT, WM_SETCURSOR, WNDCLASSEXW, WS_CAPTION, WS_EX_APPWINDOW,
-    WS_EX_DLGMODALFRAME, WS_EX_TOPMOST, WS_POPUP, WS_SYSMENU,
+    GetWindowLongPtrW, IsWindow, IsWindowVisible, LoadCursorW, PostMessageW, PostQuitMessage,
+    PostThreadMessageW, RegisterClassExW, SetCursor, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HTCLIENT,
+    IDC_ARROW, IDC_HAND, MSG, SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOW, SW_SHOWNORMAL,
+    WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCDESTROY, WM_NULL, WM_PAINT, WM_SETCURSOR, WNDCLASSEXW,
+    WS_CAPTION, WS_EX_APPWINDOW, WS_EX_DLGMODALFRAME, WS_EX_TOPMOST, WS_POPUP, WS_SYSMENU,
 };
 
 use crate::app;
@@ -58,11 +58,25 @@ thread_local! {
     static OPEN_HWND: Cell<HWND> = const { Cell::new(ptr::null_mut()) };
 }
 
+/// Verdadero si ya hay un aviso modal propio abierto en este hilo.
+pub(crate) fn is_open() -> bool {
+    OPEN_GUARD.with(Cell::get)
+}
+
 struct OpenGuard;
 impl Drop for OpenGuard {
     fn drop(&mut self) {
         OPEN_HWND.with(|c| c.set(ptr::null_mut()));
         OPEN_GUARD.with(|c| c.set(false));
+        // Si quedó un fallo de actualización pendiente mientras había otro aviso abierto, lo reenvía ahora.
+        if crate::version::has_failure() {
+            let h = crate::widget::hwnd();
+            if !h.is_null() {
+                unsafe {
+                    PostMessageW(h, crate::widget::WM_APP_VERSION, 0, 0);
+                }
+            }
+        }
     }
 }
 
@@ -1028,6 +1042,31 @@ pub(crate) fn unpin() -> Ask {
     }
 }
 
+pub(crate) fn update_failed(err: crate::version::UpdateError) -> Ask {
+    let body = match err {
+        crate::version::UpdateError::Download => lang::t(
+            "No se pudo descargar la versión nueva. No se instaló nada.",
+            "The new version could not be downloaded. Nothing was installed.",
+        ),
+        crate::version::UpdateError::Damaged => lang::t(
+            "La descarga llegó dañada. No se instaló nada.",
+            "The download is damaged. Nothing was installed.",
+        ),
+        crate::version::UpdateError::Installer => lang::t(
+            "No se pudo abrir el instalador. No se instaló nada.",
+            "The installer could not be opened. Nothing was installed.",
+        ),
+    };
+    Ask {
+        title: lang::t("No se pudo actualizar", "Could not update").to_string(),
+        optional: false,
+        body: body.to_string(),
+        accept: lang::t("Abrir la página", "Open the page"),
+        decline: lang::t("Cerrar", "Close"),
+        danger: false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1062,6 +1101,18 @@ mod tests {
             ("nombres", names()),
             ("revocar", revoke()),
             ("fijado", unpin()),
+            (
+                "act_descarga",
+                update_failed(crate::version::UpdateError::Download),
+            ),
+            (
+                "act_danada",
+                update_failed(crate::version::UpdateError::Damaged),
+            ),
+            (
+                "act_instalador",
+                update_failed(crate::version::UpdateError::Installer),
+            ),
         ]
     }
 

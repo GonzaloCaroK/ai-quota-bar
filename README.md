@@ -60,7 +60,7 @@ The app is unsigned, so Windows may show a warning when you open it: "More info"
 
 ### Update or uninstall
 
-To update, install again using any of the three methods: your settings and permissions are kept. The installed version appears at the bottom left of Settings; if a newer one is available, a download link appears right there. The widget never updates itself automatically.
+To update, install again using any of the three methods: your settings and permissions are kept. The installed version appears at the bottom left of Settings; next to it, "Check for updates" asks right away. When there is a newer one, Windows notifies you once and an "Update" button appears there: it downloads the zip from GitHub, checks its SHA-256 and opens the installer, where you confirm. The widget never downloads or installs anything without your click. The checksum catches damaged downloads, but it comes from the same place as the zip: it would not protect you if the GitHub account were compromised.
 
 To uninstall: "Uninstall AI Quota Bar" in the Start menu.
 
@@ -75,7 +75,7 @@ Each source is enabled with its own permission. The first time you open the app,
 | Gemini limits | `agy usage`, from the Antigravity CLI. |
 | Gemini tokens | Local Antigravity databases. Only counters and timestamps are read. |
 | Project and model names | The same local Claude Code and Antigravity logs. Off until you turn it on. Only the folder name is kept, not the path, and it never leaves your PC. |
-| New version | `api.github.com`, once a day. Sends no data of yours; GitHub sees your IP, like any website. |
+| New version | `api.github.com`, every 6 hours, when you open Settings and when you press "Check for updates". The zip comes from `github.com`, only if you press "Update". Sends no data of yours; GitHub sees your IP, like any website. |
 
 The new-version check is the only one that does not ask for permission on launch: it is on by default and can be turned off in Settings › Alerts.
 
@@ -106,7 +106,7 @@ Done manually: the `.github/workflows/version.yml` workflow does not run while G
    ```powershell
    cargo test --locked
    cargo build --release --locked
-   $d = 'target\publicar\v1.3.0'
+   $d = 'target\publicar\v1.4.0'
    New-Item -ItemType Directory "$d\AIQuotaBar" | Out-Null
    Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1, LICENSE, THIRD-PARTY-LICENSES.txt "$d\AIQuotaBar"
    Compress-Archive "$d\AIQuotaBar" "$d\AIQuotaBar.zip"
@@ -114,7 +114,7 @@ Done manually: the `.github/workflows/version.yml` workflow does not run while G
    "$h  AIQuotaBar.zip" | Set-Content "$d\AIQuotaBar.zip.sha256" -Encoding ascii
    ```
 
-3. Commit the change and push the tag: `git tag v1.3.0` and `git push origin main v1.3.0`.
+3. Commit the change and push the tag: `git tag v1.4.0` and `git push origin main v1.4.0`.
 4. In GitHub › Releases, create the release with that tag, upload `AIQuotaBar.zip` and `AIQuotaBar.zip.sha256`, and mark it as the latest release.
 
 Do not rename those two files: the download links and `obtener.ps1` depend on their names.
