@@ -66,7 +66,7 @@ Para quitarlo: «Desinstalar AI Quota Bar» en el menú Inicio.
 
 ## De dónde salen los datos
 
-Cada fuente se activa con un permiso, que se pide al abrir y se cambia en Ajustes › Permisos. El de tokens de Claude es necesario: solo se quita revocando todos.
+Cada fuente se activa con su propio permiso. La primera vez que abres el programa, una sola ventana los muestra todos, apagados, para que decidas uno por uno; después se cambian en Ajustes › Permisos. El de tokens de Claude es necesario: solo se quita revocando todos.
 
 | Dato | Fuente |
 |---|---|
@@ -106,15 +106,15 @@ Se hace a mano: el flujo de `.github/workflows/version.yml` no arranca mientras 
    ```powershell
    cargo test --locked
    cargo build --release --locked
-   $d = 'target\publicar\v1.2.0'
+   $d = 'target\publicar\v1.3.0'
    New-Item -ItemType Directory "$d\AIQuotaBar" | Out-Null
-   Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1 "$d\AIQuotaBar"
+   Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1, LICENSE, THIRD-PARTY-LICENSES.txt "$d\AIQuotaBar"
    Compress-Archive "$d\AIQuotaBar" "$d\AIQuotaBar.zip"
    $h = (Get-FileHash "$d\AIQuotaBar.zip" -Algorithm SHA256).Hash.ToLower()
    "$h  AIQuotaBar.zip" | Set-Content "$d\AIQuotaBar.zip.sha256" -Encoding ascii
    ```
 
-3. Guarda el cambio y sube la etiqueta: `git tag v1.2.0` y `git push origin main v1.2.0`.
+3. Guarda el cambio y sube la etiqueta: `git tag v1.3.0` y `git push origin main v1.3.0`.
 4. En GitHub › Releases, crea la versión con esa etiqueta, sube `AIQuotaBar.zip` y `AIQuotaBar.zip.sha256`, y márcala como la última.
 
 No cambies los nombres de esos dos archivos: los enlaces de descarga y `obtener.ps1` dependen de ellos.

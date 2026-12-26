@@ -66,7 +66,7 @@ Pour le supprimer : « Désinstaller AI Quota Bar » dans le menu Démarrer.
 
 ## D'où viennent les données
 
-Chaque source s'active avec une autorisation, demandée au lancement et modifiable dans Paramètres › Autorisations. Celle des tokens Claude est obligatoire et ne se retire qu'en révoquant toutes les autorisations.
+Chaque source s'active avec sa propre autorisation. Au premier lancement, une seule fenêtre les affiche toutes, désactivées, et vous décidez une par une ; elles se modifient ensuite dans Paramètres › Autorisations. Celle des tokens Claude est obligatoire et ne se retire qu'en révoquant toutes les autorisations.
 
 | Donnée | Source |
 |---|---|

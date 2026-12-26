@@ -27,7 +27,7 @@ jobs:
       - name: Armar el zip
         run: |
           New-Item -ItemType Directory AIQuotaBar | Out-Null
-          Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1 AIQuotaBar
+          Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1, LICENSE, THIRD-PARTY-LICENSES.txt AIQuotaBar
           Compress-Archive AIQuotaBar AIQuotaBar.zip
           $h = (Get-FileHash AIQuotaBar.zip -Algorithm SHA256).Hash.ToLower()
           "$h  AIQuotaBar.zip" | Set-Content AIQuotaBar.zip.sha256 -Encoding ascii

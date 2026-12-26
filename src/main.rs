@@ -8,6 +8,7 @@ mod app;
 mod claude;
 #[allow(dead_code)]
 mod config;
+mod consent_ui;
 mod dialog;
 #[allow(dead_code)]
 mod gemini;
@@ -417,15 +418,10 @@ fn main() {
                 Consent::revoke(&paths);
             }
             let pal = settings_ui::Palette::from_settings(&pre_settings);
-            if !dialog::ask(ptr::null_mut(), &dialog::usage(&paths), pal) {
+            let Some(new) = consent_ui::run(&paths, gemini::find_agy().is_some(), pal) else {
                 return;
-            }
-            c.usage = true;
-            c.account = dialog::ask(ptr::null_mut(), &dialog::account(), pal);
-            c.plan = dialog::ask(ptr::null_mut(), &dialog::plan(&paths), pal);
-            if gemini::find_agy().is_some() {
-                c.gemini = dialog::ask(ptr::null_mut(), &dialog::gemini(&paths), pal);
-            }
+            };
+            c = new;
             if !is_bench {
                 let _ = c.save(&paths);
             }

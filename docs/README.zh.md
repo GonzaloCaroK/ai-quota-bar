@@ -66,7 +66,7 @@ irm https://raw.githubusercontent.com/JordyJ0estar/ai-quota-bar/main/obtener.ps1
 
 ## 数据来源
 
-每个数据源都需要对应权限，首次打开时会询问，之后可在 设置 › 权限 中修改。Claude Token 权限为必需项，只能通过撤销所有权限来移除。
+每个数据源都有各自的权限。首次打开时，一个窗口会列出所有权限，默认全部关闭，由你逐项决定；之后可在 设置 › 权限 中修改。Claude Token 权限为必需项，只能通过撤销所有权限来移除。
 
 | 数据 | 来源 |
 |---|---|

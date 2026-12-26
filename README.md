@@ -66,7 +66,7 @@ To uninstall: "Uninstall AI Quota Bar" in the Start menu.
 
 ## Where the data comes from
 
-Each source is enabled with a permission, requested when you first open the app and changeable in Settings › Permissions. The Claude tokens permission is required and can only be removed by revoking all permissions.
+Each source is enabled with its own permission. The first time you open the app, a single window shows them all, switched off, so you decide one by one; later you change them in Settings › Permissions. The Claude tokens permission is required and can only be removed by revoking all permissions.
 
 | Data | Source |
 |---|---|
@@ -106,15 +106,15 @@ Done manually: the `.github/workflows/version.yml` workflow does not run while G
    ```powershell
    cargo test --locked
    cargo build --release --locked
-   $d = 'target\publicar\v1.2.0'
+   $d = 'target\publicar\v1.3.0'
    New-Item -ItemType Directory "$d\AIQuotaBar" | Out-Null
-   Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1 "$d\AIQuotaBar"
+   Copy-Item target\release\AIQuotaBar.exe, instalar.cmd, instalar.ps1, LICENSE, THIRD-PARTY-LICENSES.txt "$d\AIQuotaBar"
    Compress-Archive "$d\AIQuotaBar" "$d\AIQuotaBar.zip"
    $h = (Get-FileHash "$d\AIQuotaBar.zip" -Algorithm SHA256).Hash.ToLower()
    "$h  AIQuotaBar.zip" | Set-Content "$d\AIQuotaBar.zip.sha256" -Encoding ascii
    ```
 
-3. Commit the change and push the tag: `git tag v1.2.0` and `git push origin main v1.2.0`.
+3. Commit the change and push the tag: `git tag v1.3.0` and `git push origin main v1.3.0`.
 4. In GitHub › Releases, create the release with that tag, upload `AIQuotaBar.zip` and `AIQuotaBar.zip.sha256`, and mark it as the latest release.
 
 Do not rename those two files: the download links and `obtener.ps1` depend on their names.

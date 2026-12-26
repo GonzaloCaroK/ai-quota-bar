@@ -66,7 +66,7 @@ Zum Entfernen: „AI Quota Bar deinstallieren“ im Startmenü.
 
 ## Woher die Daten kommen
 
-Jede Quelle wird über eine Berechtigung aktiviert, die beim ersten Öffnen abgefragt und unter Einstellungen › Berechtigungen geändert wird. Die Berechtigung für Claude-Tokens ist erforderlich und lässt sich nur durch Widerrufen aller Berechtigungen entfernen.
+Jede Quelle wird über eine eigene Berechtigung aktiviert. Beim ersten Öffnen zeigt ein einziges Fenster alle Berechtigungen, zunächst ausgeschaltet, und du entscheidest über jede einzeln; später änderst du sie unter Einstellungen › Berechtigungen. Die Berechtigung für Claude-Tokens ist erforderlich und lässt sich nur durch Widerrufen aller Berechtigungen entfernen.
 
 | Daten | Quelle |
 |---|---|

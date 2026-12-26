@@ -66,7 +66,7 @@ Para remover: “Desinstalar AI Quota Bar” no menu Iniciar.
 
 ## De onde vêm os dados
 
-Cada fonte é ativada com uma permissão, pedida ao abrir e alterada em Configurações › Permissões. A permissão de tokens do Claude é obrigatória e só é removida ao revogar todas.
+Cada fonte é ativada com sua própria permissão. Na primeira vez que você abre o programa, uma única janela mostra todas, desativadas, para você decidir uma por uma; depois elas são alteradas em Configurações › Permissões. A permissão de tokens do Claude é obrigatória e só é removida ao revogar todas.
 
 | Dado | Fonte |
 |---|---|
